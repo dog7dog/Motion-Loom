@@ -1,0 +1,249 @@
+{
+ "engine": "chromium",
+ "date": "2026-12-28T14:14:20.176Z",
+ "results": [
+  {
+   "kind": "実ファイル",
+   "name": "利用者の過去作品 #1",
+   "steps": {
+    "読み込み": true,
+    "編集・保存": true,
+    "再読み込み": true,
+    "プレビュー": true,
+    "書き出しHTMLの実行": true,
+    "アプリのエラー無し": true
+   },
+   "notes": [],
+   "shapes": 0,
+   "htmlKB": 1,
+   "ms": 1618,
+   "pass": true
+  },
+  {
+   "kind": "実ファイル",
+   "name": "利用者の過去作品 #2",
+   "steps": {
+    "読み込み": true,
+    "編集・保存": true,
+    "再読み込み": true,
+    "プレビュー": true,
+    "書き出しHTMLの実行": true,
+    "アプリのエラー無し": true
+   },
+   "notes": [],
+   "shapes": 0,
+   "htmlKB": 1,
+   "ms": 1598,
+   "pass": true
+  },
+  {
+   "kind": "生成データ",
+   "name": "最古形式（shapesだけ・layers/blockly/schemaVersion無し）",
+   "steps": {
+    "読み込み": true,
+    "編集・保存": true,
+    "再読み込み": true,
+    "プレビュー": true,
+    "書き出しHTMLの実行": true,
+    "アプリのエラー無し": true
+   },
+   "notes": [],
+   "shapes": 2,
+   "htmlKB": 1,
+   "ms": 1636,
+   "pass": true
+  },
+  {
+   "kind": "生成データ",
+   "name": "schemaVersion 1 + layers無し + canvasBg無し",
+   "steps": {
+    "読み込み": true,
+    "編集・保存": true,
+    "再読み込み": true,
+    "プレビュー": true,
+    "書き出しHTMLの実行": true,
+    "アプリのエラー無し": true
+   },
+   "notes": [],
+   "shapes": 1,
+   "htmlKB": 1,
+   "ms": 1621,
+   "pass": true
+  },
+  {
+   "kind": "生成データ",
+   "name": "旧形式: 動き(interactions)だけでBlocklyなし",
+   "steps": {
+    "読み込み": true,
+    "編集・保存": true,
+    "再読み込み": true,
+    "プレビュー": true,
+    "書き出しHTMLの実行": true,
+    "アプリのエラー無し": true
+   },
+   "notes": [
+    "旧形式の動きを保持: はい"
+   ],
+   "shapes": 2,
+   "htmlKB": 1,
+   "ms": 1626,
+   "pass": true
+  },
+  {
+   "kind": "生成データ",
+   "name": "画像を含む（data URL）",
+   "steps": {
+    "読み込み": true,
+    "編集・保存": true,
+    "再読み込み": true,
+    "プレビュー": true,
+    "書き出しHTMLの実行": true,
+    "アプリのエラー無し": true
+   },
+   "notes": [],
+   "shapes": 2,
+   "htmlKB": 2,
+   "ms": 1651,
+   "pass": true
+  },
+  {
+   "kind": "生成データ",
+   "name": "AI生成コード（正常）を含む",
+   "steps": {
+    "読み込み": true,
+    "編集・保存": true,
+    "再読み込み": true,
+    "プレビュー": true,
+    "書き出しHTMLの実行": true,
+    "アプリのエラー無し": true
+   },
+   "notes": [],
+   "shapes": 2,
+   "htmlKB": 3,
+   "ms": 3840,
+   "pass": true
+  },
+  {
+   "kind": "生成データ",
+   "name": "AI生成コード（無限ループ）を含む",
+   "steps": {
+    "読み込み": true,
+    "編集・保存": true,
+    "再読み込み": true,
+    "プレビュー": true,
+    "書き出しHTMLの実行": true,
+    "アプリのエラー無し": true,
+    "暴走コードを止めた": true
+   },
+   "notes": [
+    "無限ループ図形は自動停止: はい"
+   ],
+   "shapes": 2,
+   "htmlKB": 2,
+   "ms": 3807,
+   "pass": true
+  },
+  {
+   "kind": "生成データ",
+   "name": "未導入MODを要求する作品",
+   "steps": {
+    "読み込み": true,
+    "編集・保存": true,
+    "再読み込み": true,
+    "プレビュー": true,
+    "書き出しHTMLの実行": true,
+    "アプリのエラー無し": true
+   },
+   "notes": [],
+   "shapes": 2,
+   "htmlKB": 1,
+   "ms": 1653,
+   "pass": true
+  },
+  {
+   "kind": "生成データ",
+   "name": "大量の図形（3000個）",
+   "steps": {
+    "読み込み": true,
+    "編集・保存": true,
+    "再読み込み": true,
+    "プレビュー": true,
+    "書き出しHTMLの実行": true,
+    "アプリのエラー無し": true
+   },
+   "notes": [],
+   "shapes": 3000,
+   "htmlKB": 979,
+   "ms": 2889,
+   "pass": true
+  },
+  {
+   "kind": "生成データ",
+   "name": "日本語・絵文字・特殊文字（</script>・引用符・改行）",
+   "steps": {
+    "読み込み": true,
+    "編集・保存": true,
+    "再読み込み": true,
+    "プレビュー": true,
+    "書き出しHTMLの実行": true,
+    "アプリのエラー無し": true
+   },
+   "notes": [],
+   "shapes": 2,
+   "htmlKB": 2,
+   "ms": 1652,
+   "pass": true
+  },
+  {
+   "kind": "同梱サンプル",
+   "name": "click-scale-button",
+   "steps": {
+    "読み込み": true,
+    "編集・保存": true,
+    "再読み込み": true,
+    "プレビュー": true,
+    "書き出しHTMLの実行": true,
+    "アプリのエラー無し": true
+   },
+   "notes": [],
+   "shapes": 10,
+   "htmlKB": 10,
+   "ms": 1652,
+   "pass": true
+  },
+  {
+   "kind": "同梱サンプル",
+   "name": "hover-cards",
+   "steps": {
+    "読み込み": true,
+    "編集・保存": true,
+    "再読み込み": true,
+    "プレビュー": true,
+    "書き出しHTMLの実行": true,
+    "アプリのエラー無し": true
+   },
+   "notes": [],
+   "shapes": 20,
+   "htmlKB": 15,
+   "ms": 1669,
+   "pass": true
+  },
+  {
+   "kind": "同梱サンプル",
+   "name": "fade-in-title",
+   "steps": {
+    "読み込み": true,
+    "編集・保存": true,
+    "再読み込み": true,
+    "プレビュー": true,
+    "書き出しHTMLの実行": true,
+    "アプリのエラー無し": true
+   },
+   "notes": [],
+   "shapes": 7,
+   "htmlKB": 8,
+   "ms": 1647,
+   "pass": true
+  }
+ ]
+}

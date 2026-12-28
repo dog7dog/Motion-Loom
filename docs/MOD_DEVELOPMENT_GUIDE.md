@@ -264,3 +264,12 @@ api.registerTriggerBlock("mod_when_double_tap", {
 - [ ] `getBounds()` が正しいバウンディングボックスを返している
 - [ ] マウスイベントで `e.preventDefault()` + `e.stopImmediatePropagation()` している
 - [ ] 独自ブロックの `trigger` / `action` は、既存の対応種別のどれかにしている
+
+
+---
+
+## 補足（1.0.0-rc.2）
+
+- MOD一覧から有効/無効を切り替えられます（`localStorage` の `wamDisabledMods`、再読み込みで反映）。無効のMODは実行されません。
+- `index.html?nomods=1` のセーフモードではMODを実行せず、一覧に「停止中」として残します（削除可能）。
+- MOD API の既存メソッドは変更していません（互換テストあり: `tests/run.mjs`）。

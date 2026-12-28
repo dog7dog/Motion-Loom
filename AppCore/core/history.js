@@ -48,6 +48,7 @@ function restore(data) {
 function saveState() {
   const snap = snapshot();
   if (undoStack[undoStack.length - 1] === snap) return;
+  if (typeof markDirty === 'function') markDirty();
   undoStack.push(snap);
   if (undoStack.length > MAX_HISTORY) undoStack.shift();
   redoStack.length = 0;

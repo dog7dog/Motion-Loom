@@ -48,19 +48,21 @@
         <article class="feature-item"><h3>インタラクション</h3><p>クリック・ホバー・スクロール・キー入力など13種類のトリガーと、拡大・移動・回転・変形など33種類のアクションブロックを組み合わせます。</p></article>
         <article class="feature-item"><h3>ページの高さ</h3><p>キャンバス下端をドラッグして縦長のページを作れます。1ページごとに吸い付くスクロールや、画面に固定する要素にも対応します。</p></article>
         <article class="feature-item"><h3>レイヤー</h3><p>並び替え、表示、ロック、フォルダ分けに対応します。</p></article>
+        <article class="feature-item"><h3>サンプル42作品</h3><p>ファイル &gt; サンプルを開く。検索・難易度・カテゴリで絞り込めます。</p></article>
         <article class="feature-item"><h3>書き出し</h3><p>そのまま動くHTML、PNG、プロジェクトファイル(.mlc)として書き出せます。</p></article>
-        <article class="feature-item"><h3>MOD</h3><p>ZIP形式のMODから図形・ブラシ・コーディングブロック・UIなどを追加できます。</p></article>
-        <article class="feature-item"><h3>AIアシスタント</h3><p>自然言語からCanvas APIやThree.jsのコードを生成できます（4プロバイダーに対応）。</p></article>
+        <article class="feature-item"><h3>MOD</h3><p>ZIP形式のMODから図形・ブラシ・コーディングブロック・UIなどを追加できます。有効/無効の切り替えとセーフモード（<code>?nomods=1</code>）に対応します。</p></article>
+        <article class="feature-item"><h3>AIアシスタント</h3><p>自然言語からCanvas APIやThree.jsのコードを生成できます（4プロバイダーに対応）。適用前に別スレッドで試走し、無限ループは実行を見送ります。</p></article>
       </div>
     </section>
 
     <section>
       <h2>動作環境</h2>
       <ul>
-        <li>最新版のGoogle Chrome、Microsoft Edge、Firefox</li>
-        <li>JavaScriptとIndexedDBが有効な環境</li>
-        <li>MODのZIPインストールやAI機能は、<code>file://</code> で直接開くと動かないため、
-          <code>python3 -m http.server</code> などローカルサーバー経由で開くことを推奨します</li>
+        <li>最新版のGoogle Chrome、Microsoft Edge、Firefox、Safari（自動テスト: Chromium・WebKit・Firefox。実機確認: Chrome・Firefox。実機SafariとEdgeは未検証）</li>
+        <li>JavaScript・localStorage・IndexedDBが有効な環境</li>
+        <li><code>file://</code> で直接開いても、デザイン・コーディング・保存・書き出し・サンプル・MODのZIP導入は動作します。AI機能はブラウザによってAPIへのリクエストが制限されるため、<code>python3 -m http.server</code> などローカルサーバー経由を推奨します</li>
+        <li>Blockly・GSAP・Monaco・JSZip・アイコンはCDNから読み込むため、インターネット接続が必要です</li>
+        <li>詳しくは <a href="USER_MANUAL.md">操作マニュアル</a>・<a href="QUICKSTART.md">クイックスタート</a>（Markdown）を参照してください</li>
       </ul>
     </section>
   </main>

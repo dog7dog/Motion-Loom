@@ -1,35 +1,52 @@
 // ── コピペ ───────────────────────────────────────────────────
+// コピーは複数選択にも対応する（以前は選択中の1個しか持たなかった）。
+// クリップボードは常に図形の配列で持つ。
+function _selectedForCopy() {
+  if (typeof mpSelected === 'function') return mpSelected();
+  return selected ? [selected] : [];
+}
+
 function copySelected() {
-  if (!selected) return;
-  clipboard = JSON.parse(JSON.stringify(selected));
+  const items = _selectedForCopy();
+  if (!items.length) return;
   // ブラシのキャッシュ(snap)はcanvas要素で、JSONを通すと空オブジェクトに
   // なってしまう。持ち回さず、貼り付けたあとに pts から作り直す。
-  delete clipboard.snap;
-  setStatus(selected.name + ' をコピー');
+  clipboard = items.map(s => JSON.parse(JSON.stringify(s, (k, v) => (k === 'snap' ? undefined : v))));
+  setStatus(items.length > 1 ? items.length + '個の図形をコピー' : items[0].name + ' をコピー');
 }
 
 function paste() {
-  if (!clipboard) return;
-  const copy = JSON.parse(JSON.stringify(clipboard));
-  delete copy.snap;
-  copy.id = 'shape_copy_' + Math.random().toString(36).slice(2, 8);
-  copy.layerId = getDrawableActiveLayerId();
-  delete copy.groupId;
-  // 元の上に重ならないよう少しずらす。型ごとの座標の持ち方は
-  // moveShape() が知っているので、そちらに任せる
-  moveShape(copy, 20, 20);
-  const base = copy.name.replace(/ コピー\d*$/, '');
-  const cnt = shapes.filter(s => s.name.startsWith(base + ' コピー')).length;
-  copy.name = base + ' コピー' + (cnt > 0 ? cnt + 1 : '');
+  const list = Array.isArray(clipboard) ? clipboard : (clipboard ? [clipboard] : []);
+  if (!list.length) return;
   saveState();
-  shapes.push(copy);
-  // ブラシは描画がキャッシュ頼りなので、移動後の座標で作り直す
-  if (copy.type === 'brush' && typeof rebuildBrushSnap === 'function') rebuildBrushSnap(copy);
-  selected = copy;
-  clipboard = JSON.parse(JSON.stringify(copy));
-  delete clipboard.snap;
+  const groupMap = {};
+  const copies = list.map(src => {
+    const copy = JSON.parse(JSON.stringify(src));
+    delete copy.snap;
+    copy.id = 'shape_copy_' + Math.random().toString(36).slice(2, 8);
+    copy.layerId = getDrawableActiveLayerId();
+    // 同じグループだった図形は、貼り付け後も新しい1つのグループにまとめる
+    if (copy.groupId) {
+      groupMap[copy.groupId] = groupMap[copy.groupId] || ('grp_copy_' + Math.random().toString(36).slice(2, 8));
+      copy.groupId = groupMap[copy.groupId];
+    }
+    // 元の上に重ならないよう少しずらす。型ごとの座標の持ち方は
+    // moveShape() が知っているので、そちらに任せる
+    moveShape(copy, 20, 20);
+    const base = String(copy.name || '図形').replace(/ コピー\d*$/, '');
+    const cnt = shapes.filter(s => String(s.name || '').startsWith(base + ' コピー')).length;
+    copy.name = base + ' コピー' + (cnt > 0 ? cnt + 1 : '');
+    shapes.push(copy);
+    // ブラシは描画がキャッシュ頼りなので、移動後の座標で作り直す
+    if (copy.type === 'brush' && typeof rebuildBrushSnap === 'function') rebuildBrushSnap(copy);
+    return copy;
+  });
+  selected = copies[copies.length - 1];
+  multiSelected = copies.length > 1 ? copies.map(c => c.id) : [];
+  // 続けて貼ると、さらにずれて並ぶ
+  clipboard = copies.map(c => JSON.parse(JSON.stringify(c, (k, v) => (k === 'snap' ? undefined : v))));
   syncAll();
-  setStatus(copy.name + ' をペースト');
+  setStatus(copies.length > 1 ? copies.length + '個の図形を貼り付け' : copies[0].name + ' をペースト');
 }
 
 function deleteSelected() {
@@ -60,7 +77,18 @@ document.addEventListener('keydown', e => {
       : { x: sx, y: sy };
   }
 
+  // 保存は、どの画面・どの入力欄にいても効かせる（効かないとブラウザの「ページを保存」が開いてしまう）
+  if (mod && e.key.toLowerCase() === 's' && !e.shiftKey) { saveProject(); e.preventDefault(); return; }
+
   if (isTypingContext()) return;
+  // 入力欄の外での Backspace が「ブラウザの戻る」になる環境（Safari系）で、作品が閉じてしまうのを防ぐ
+  if (e.key === 'Backspace' && !mod && !e.altKey) e.preventDefault();
+  if (isOverlayOpen()) return;
+  // ⌘P（プレビュー）はどの画面でも使える
+  if (mod && e.key.toLowerCase() === 'p') { openSitePreview(); e.preventDefault(); return; }
+  // これより下はデザイン画面の編集用。コーディング・キャンバス・エディタ画面では
+  // Delete や ⌘Z を押しても、裏にある図形を消したり戻したりしない。
+  if (currentView() !== 'design') return;
 
   // ⌘⇧C: 選択中の画像をOSのクリップボードへ（他のアプリへ貼れるようにする）。
   // Shiftを押すと e.key は 'C' になるので、大文字小文字を揃えて見る。
@@ -79,18 +107,18 @@ document.addEventListener('keydown', e => {
     if (typeof schedulePasteFallback === 'function') schedulePasteFallback();
     else { paste(); e.preventDefault(); }
   }
-  if (mod && e.key === 'z' && !e.shiftKey) { undo(); e.preventDefault(); }
-  if (mod && e.key === 'z' && e.shiftKey) { redo(); e.preventDefault(); }
-  if (mod && e.key === 'p') { openSitePreview(); e.preventDefault(); }
-  if (mod && e.key === 's') { saveProject(); e.preventDefault(); }
-  if (e.key === 'Escape') { deleteSelected(); }
+  if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey) { undo(); e.preventDefault(); }
+  if (mod && e.key.toLowerCase() === 'z' && e.shiftKey) { redo(); e.preventDefault(); }
+  // Escape は「選択を外す」だけ。以前は選択中の図形を消していたため、
+  // ダイアログを閉じるつもりの Esc で作品が消える事故があった。
+  if (e.key === 'Escape') { selected = null; multiSelected = []; syncAll(); }
   if (e.key === ']' && mod) { bringForward(); e.preventDefault(); }
   if (e.key === '[' && mod) { sendBackward(); e.preventDefault(); }
-  if (e.key === 'Delete' || e.key === 'Backspace') { deleteSelected(); }
+  if (e.key === 'Delete' || e.key === 'Backspace') { deleteSelected(); e.preventDefault(); }
 
   // ツールショートカット
   const toolKeys = { v: 'select', r: 'rect', c: 'circle', t: 'triangle', p: 'polygon', l: 'line', e: 'eraser' };
-  if (!mod && toolKeys[e.key]) setTool(toolKeys[e.key]);
+  if (!mod && !e.altKey && toolKeys[e.key]) setTool(toolKeys[e.key]);
 });
 
 document.addEventListener('keyup', e => {
@@ -491,7 +519,13 @@ cv.addEventListener('contextmenu', e => {
   e.preventDefault();
   const { x, y } = canvasCoords(e);
   const hit = shapes.slice().reverse().find(s => !s.hidden && canEditShape(s) && hitTest(s, x, y));
-  if (hit) showContextMenu(e.clientX, e.clientY, hit);
+  if (!hit) return;
+  // 選択中の図形の上で右クリックしたら、選択を保ったまま「全部」に効くメニューを出す。
+  // 選択の外なら、その図形だけを選び直す。
+  ensureShapeIds();
+  const inSel = (multiSelected || []).includes(hit.id) || selected === hit;
+  if (!inSel) { selected = hit; multiSelected = []; syncProps(); syncLayers(); redraw(); }
+  showContextMenu(e.clientX, e.clientY, hit);
 });
 
 cv.addEventListener('mouseleave', () => hideBrushCursor());
@@ -505,12 +539,25 @@ function showContextMenu(x, y, shape) {
   menu.style.left = x + 'px';
   menu.style.top = y + 'px';
 
-  const items = [
-    {
-      label: '🗑 削除',
-      fn: () => { saveState(); shapes.splice(0, shapes.length, ...shapes.filter(s => s !== shape)); selected = null; multiSelected = []; syncAll(); }
-    },
-  ];
+  const members = typeof selectedGroupMembers === 'function' ? selectedGroupMembers() : [shape];
+  const many = members.length >= 2;
+  const n = many ? `（${members.length}個）` : '';
+  const call = name => () => { if (typeof window[name] === 'function') window[name](); };
+  const items = [];
+  if (many) items.push({ label: '🔗 グループ化' + n, fn: call('groupSelectedShapes') });
+  if (members.some(s => s.groupId)) items.push({ label: '🔓 グループ解除', fn: call('ungroupSelectedShapes') });
+  if (items.length) items.push(null);
+  items.push({ label: '⧉ 複製' + n, fn: call('mpDuplicateSelected') });
+  items.push({ label: '⬆ 最前面へ', fn: call('mpBringToFront') });
+  items.push({ label: '⬇ 最背面へ', fn: call('mpSendToBack') });
+  if (many) {
+    items.push(null);
+    items.push({ label: '⇤ 左揃え', fn: () => mpAlign('left') });
+    items.push({ label: '⇹ 左右中央揃え', fn: () => mpAlign('cx') });
+    items.push({ label: '⇥ 右揃え', fn: () => mpAlign('right') });
+  }
+  items.push(null);
+  items.push({ label: '🗑 削除' + n, fn: call('deleteSelected') });
 
   items.forEach(it => {
     if (!it) { const sep = document.createElement('div'); sep.className = 'ctx-sep'; menu.appendChild(sep); return; }
@@ -522,6 +569,10 @@ function showContextMenu(x, y, shape) {
   });
 
   document.body.appendChild(menu);
+  // 画面の端で見切れないようにする
+  const mr = menu.getBoundingClientRect();
+  if (mr.right > innerWidth) menu.style.left = Math.max(4, innerWidth - mr.width - 4) + 'px';
+  if (mr.bottom > innerHeight) menu.style.top = Math.max(4, innerHeight - mr.height - 4) + 'px';
   setTimeout(() => document.addEventListener('click', () => menu.remove(), { once: true }), 0);
 }
 

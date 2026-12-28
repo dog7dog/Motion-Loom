@@ -17,7 +17,7 @@ function mpBuildToolbar() {
       <button class="tb-btn" id="mp-tools-btn" title="ツール"><i class="ti ti-tool"></i> ツール</button>
       <div class="mp-menu" id="mp-tools-menu">
         <div class="mp-menu-label">表示</div>
-        <div class="fm-item" id="mp-grid-btn"><i class="ti ti-grid-4x4"></i>グリッド表示<span class="fm-kbd">G</span></div>
+        <div class="fm-item" id="mp-grid-btn"><i class="ti ti-grid-4x4"></i>グリッド表示<span class="fm-kbd">⌘B</span></div>
         <div class="fm-item" id="mp-snap-btn"><i class="ti ti-magnet"></i>スナップ</div>
 
         <div class="fm-sep"></div>
@@ -47,7 +47,7 @@ function mpBuildToolbar() {
         </div>
 
         <div class="fm-sep"></div>
-        <div class="fm-item" id="mp-eyedropper-btn"><i class="ti ti-color-picker"></i>スポイト<span class="fm-kbd">I</span></div>
+        <div class="fm-item" id="mp-eyedropper-btn"><i class="ti ti-color-picker"></i>スポイト<span class="fm-kbd">⌘I</span></div>
 
         <div class="fm-sep"></div>
         <div class="fm-item" id="mp-cmd-btn"><i class="ti ti-command"></i>コマンドパレット<span class="fm-kbd">⌘K</span></div>

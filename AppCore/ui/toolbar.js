@@ -22,31 +22,37 @@ function _beforeSelectedEdit(editKey) {
   if (selected && typeof beginPropertyEdit === 'function') beginPropertyEdit(editKey);
 }
 
+// 色や線幅などの変更が効く図形すべて（複数選択中は全部、1つなら主選択だけ）
+function selectedTargets() {
+  const list = (typeof selectedGroupMembers === 'function') ? selectedGroupMembers() : [];
+  return list.length ? list : (selected ? [selected] : []);
+}
+
 function setColor(c, editKey) {
   _beforeSelectedEdit(editKey);
   color = c;
-  if (selected) { selected.color = c; redraw(); }
+  if (selected) { selectedTargets().forEach(s => { s.color = c; }); redraw(); }
   syncColorControls();
 }
 
 // 枠線の色を決める。null を渡すと「塗りと同じ」に戻す。
 // 塗りの色と同じく、次に描く図形の設定と、選択中の図形の両方に効く。
 function setStrokeColor(c, editKey) {
-  const applies = selected && STROKE_COLOR_TYPES.includes(selected.type);
-  if (applies) _beforeSelectedEdit(editKey);
+  const targets = selectedTargets().filter(s => STROKE_COLOR_TYPES.includes(s.type));
+  if (targets.length) _beforeSelectedEdit(editKey);
   strokeColor = c || null;
-  if (applies) {
-    selected.strokeColor = strokeColor;
+  if (targets.length) {
+    targets.forEach(s => { s.strokeColor = strokeColor; });
     redraw();
   }
   syncColorControls();
 }
 
 function setFill(on) {
-  const applies = selected && STROKE_COLOR_TYPES.includes(selected.type);
-  if (applies) _beforeSelectedEdit();
+  const targets = selectedTargets().filter(s => STROKE_COLOR_TYPES.includes(s.type));
+  if (targets.length) _beforeSelectedEdit();
   doFill = !!on;
-  if (applies) { selected.fill = doFill; redraw(); }
+  if (targets.length) { targets.forEach(s => { s.fill = doFill; }); redraw(); }
   syncColorControls();
 }
 
@@ -66,7 +72,7 @@ function setColorTarget(target) {
 // 枠線を持たない図形を選んでいるときは、枠線を選んでいても塗りとして扱う
 function _effectiveColorTarget() {
   if (colorTarget !== 'stroke') return 'fill';
-  if (selected && !STROKE_COLOR_TYPES.includes(selected.type)) return 'fill';
+  if (selected && !selectedTargets().some(s => STROKE_COLOR_TYPES.includes(s.type))) return 'fill';
   return 'stroke';
 }
 
@@ -193,9 +199,9 @@ function initGroupAndFpsControls() {
   document.addEventListener('keydown', e => {
     const mod = e.metaKey || e.ctrlKey;
     if (!mod) return;
-    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+    if (!isDesignShortcutContext()) return;
 
-    if (e.key.toLowerCase() === '*') {
+    if (e.key.toLowerCase() === 'g' && !e.shiftKey) {
       e.preventDefault();
       groupSelectedShapes();
     }

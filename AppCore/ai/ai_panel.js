@@ -233,7 +233,7 @@ async function aiSaveKey() {
 async function aiDeleteKey() {
   const p = aiGetProviderInfo();
   if (!p || !p.has_key) { toast('ti-info-circle', '登録済みのキーがありません'); return; }
-  if (!confirm(p.label + ' のAPIキーを削除しますか？')) return;
+  if (!await mlcConfirm({ title: 'APIキーの削除', message: p.label + ' のAPIキーを削除しますか？', okLabel: '削除', danger: true })) return;
   try {
     await AIClient.deleteKey(aiCurrentProvider);
     toast('ti-check', 'APIキーを削除しました');
@@ -604,13 +604,13 @@ async function aiLoadHistory() {
     const [openBtn, renBtn, delBtn] = row.querySelectorAll('button');
     openBtn.onclick = () => aiOpenConversation(c.id);
     renBtn.onclick = async () => {
-      const t = prompt('新しいタイトル', c.title);
+      const t = await mlcPrompt({ title: '会話の名前変更', value: c.title, okLabel: '変更' });
       if (!t) return;
       try { await AIClient.renameConversation(c.id, t); aiLoadHistory(); }
       catch (e) { toast('ti-alert-triangle', e.message); }
     };
     delBtn.onclick = async () => {
-      if (!confirm('この会話を削除しますか？')) return;
+      if (!await mlcConfirm({ title: '会話の削除', message: 'この会話を削除しますか？', okLabel: '削除', danger: true })) return;
       try { await AIClient.deleteConversation(c.id); aiLoadHistory(); }
       catch (e) { toast('ti-alert-triangle', e.message); }
     };
@@ -685,7 +685,7 @@ async function aiLoadStats() {
 // ── Markdown書き出し ─────────────────────────────────────────
 function aiExportChat() {
   if (!aiHistory.length) { toast('ti-info-circle', '書き出す会話がありません'); return; }
-  let md = '# Magic Paint AI 会話ログ\n\n';
+  let md = '# WEBAnimationMaker AI 会話ログ\n\n';
   md += `- 日時: ${new Date().toLocaleString()}\n`;
   md += `- プロバイダー: ${(aiGetProviderInfo() || {}).label || aiCurrentProvider}\n\n---\n\n`;
   aiHistory.forEach(m => {

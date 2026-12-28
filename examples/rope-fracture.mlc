@@ -1,0 +1,342 @@
+{
+  "name": "ロープと木材",
+  "data": {
+    "app": "Magic Paint",
+    "version": "3.0.0",
+    "schemaVersion": 3,
+    "layers": [
+      {
+        "id": "layer-1",
+        "name": "素材の実験",
+        "visible": true,
+        "locked": false,
+        "type": "normal",
+        "opacity": 1
+      }
+    ],
+    "activeLayerId": "layer-1",
+    "shapes": [
+      {
+        "type": "text",
+        "name": "MATERIAL LAB    /    02     •     ROPE & FRACTURE",
+        "id": "heading",
+        "layerId": "layer-1",
+        "rot": 0,
+        "opa": 100,
+        "fill": true,
+        "sw": 0,
+        "engine": "canvas2d",
+        "x": 32,
+        "y": 18,
+        "w": 808,
+        "h": 40,
+        "text": "MATERIAL LAB    /    02     •     ROPE & FRACTURE",
+        "fontSize": 16,
+        "fontFamily": "sans-serif",
+        "color": "#75e1d5"
+      },
+      {
+        "type": "text",
+        "name": "木材をクリックして割ってみよう",
+        "id": "intro",
+        "layerId": "layer-1",
+        "rot": 0,
+        "opa": 100,
+        "fill": true,
+        "sw": 0,
+        "engine": "canvas2d",
+        "x": 32,
+        "y": 50,
+        "w": 808,
+        "h": 40,
+        "text": "木材をクリックして割ってみよう",
+        "fontSize": 26,
+        "fontFamily": "sans-serif",
+        "color": "#d9e6fb"
+      },
+      {
+        "type": "text",
+        "name": "ロープを外す  ↗",
+        "id": "cut",
+        "layerId": "layer-1",
+        "rot": 0,
+        "opa": 100,
+        "fill": true,
+        "sw": 0,
+        "engine": "canvas2d",
+        "x": 634,
+        "y": 24,
+        "w": 158,
+        "h": 40,
+        "text": "ロープを外す  ↗",
+        "fontSize": 17,
+        "fontFamily": "sans-serif",
+        "color": "#75e1d5"
+      },
+      {
+        "type": "text",
+        "name": "やり直す  ↻",
+        "id": "again",
+        "layerId": "layer-1",
+        "rot": 0,
+        "opa": 100,
+        "fill": true,
+        "sw": 0,
+        "engine": "canvas2d",
+        "x": 634,
+        "y": 64,
+        "w": 158,
+        "h": 40,
+        "text": "やり直す  ↻",
+        "fontSize": 17,
+        "fontFamily": "sans-serif",
+        "color": "#75e1d5"
+      },
+      {
+        "type": "text",
+        "name": "スペースでロープを外す    /    Enter でもう一度",
+        "id": "guide",
+        "layerId": "layer-1",
+        "rot": 0,
+        "opa": 100,
+        "fill": true,
+        "sw": 0,
+        "engine": "canvas2d",
+        "x": 32,
+        "y": 454,
+        "w": 808,
+        "h": 40,
+        "text": "スペースでロープを外す    /    Enter でもう一度",
+        "fontSize": 16,
+        "fontFamily": "sans-serif",
+        "color": "#d9e6fb"
+      },
+      {
+        "type": "circle",
+        "name": "支点 A",
+        "id": "pinA",
+        "layerId": "layer-1",
+        "rot": 0,
+        "opa": 100,
+        "fill": true,
+        "sw": 0,
+        "engine": "canvas2d",
+        "cx": 260,
+        "cy": 270,
+        "rx": 14,
+        "ry": 14,
+        "material": {
+          "kind": "steel",
+          "seed": 32
+        },
+        "physics": {
+          "mode": "fixed",
+          "bounce": 0.86,
+          "friction": 0.85,
+          "density": 0.24
+        },
+        "color": "#ff8085"
+      },
+      {
+        "type": "circle",
+        "name": "支点 B",
+        "id": "pinB",
+        "layerId": "layer-1",
+        "rot": 0,
+        "opa": 100,
+        "fill": true,
+        "sw": 0,
+        "engine": "canvas2d",
+        "cx": 620,
+        "cy": 270,
+        "rx": 14,
+        "ry": 14,
+        "material": {
+          "kind": "steel",
+          "seed": 32
+        },
+        "physics": {
+          "mode": "fixed",
+          "bounce": 0.86,
+          "friction": 0.85,
+          "density": 0.24
+        },
+        "color": "#ff8085"
+      },
+      {
+        "type": "rect",
+        "name": "木のブロック",
+        "id": "box",
+        "layerId": "layer-1",
+        "rot": 0,
+        "opa": 100,
+        "fill": true,
+        "sw": 0,
+        "engine": "canvas2d",
+        "cx": 440,
+        "cy": 160,
+        "rx": 34,
+        "ry": 34,
+        "material": {
+          "kind": "wood",
+          "seed": 32
+        },
+        "physics": {
+          "mode": "dynamic",
+          "friction": 0.55,
+          "density": 0.18,
+          "bounce": 0.12
+        },
+        "color": "#ff8085",
+        "x": 394,
+        "y": 120,
+        "w": 92,
+        "h": 72,
+        "rr": 5
+      }
+    ],
+    "color": "#3B8AE6",
+    "canvasBg": "#101829",
+    "docW": 880,
+    "docH": 520,
+    "pageSnap": false,
+    "blockly": {
+      "blocks": {
+        "languageVersion": 0,
+        "blocks": [
+          {
+            "type": "mlc_when_load",
+            "id": "PA8QEqi|(qtCm+91glZ6",
+            "x": 20,
+            "y": 20,
+            "next": {
+              "block": {
+                "type": "mlc_physics_rope",
+                "id": "VD/uOQfSPshVhj8NvU!k",
+                "fields": {
+                  "TARGET_EL": "pinA",
+                  "OTHER_EL": "pinB",
+                  "X": 392
+                }
+              }
+            }
+          },
+          {
+            "type": "mlc_when_click",
+            "id": "!aA~vodgF*ewZk(UNCS%",
+            "x": 20,
+            "y": 150,
+            "fields": {
+              "TRIGGER_EL": "box"
+            },
+            "next": {
+              "block": {
+                "type": "mlc_physics_break",
+                "id": "$;/|,);3f1%zkSxcX[=X",
+                "fields": {
+                  "TARGET_EL": "box"
+                }
+              }
+            }
+          },
+          {
+            "type": "mlc_when_key",
+            "id": "~v(KvT;3qf%k9%_ONO1+",
+            "x": 20,
+            "y": 280,
+            "fields": {
+              "KEY": "Enter"
+            },
+            "next": {
+              "block": {
+                "type": "mlc_physics_reset",
+                "id": "HxPbuX/:X49nXUL(9?i|",
+                "fields": {
+                  "TARGET_EL": "box"
+                },
+                "next": {
+                  "block": {
+                    "type": "mlc_physics_rope",
+                    "id": "Ww3hG#hWuGOMej*$q--a",
+                    "fields": {
+                      "TARGET_EL": "pinA",
+                      "OTHER_EL": "pinB",
+                      "X": 392
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "mlc_when_key",
+            "id": ":enYRMW[|`?d2zjPC?As",
+            "x": 20,
+            "y": 450,
+            "fields": {
+              "KEY": " "
+            },
+            "next": {
+              "block": {
+                "type": "mlc_physics_unlink",
+                "id": "B44cm_K$$~aN4omsGtuG",
+                "fields": {
+                  "TARGET_EL": "pinA"
+                }
+              }
+            }
+          },
+          {
+            "type": "mlc_when_click",
+            "id": "[/=oH^=YYCsQDYP_7*?n",
+            "x": 560,
+            "y": 20,
+            "fields": {
+              "TRIGGER_EL": "cut"
+            },
+            "next": {
+              "block": {
+                "type": "mlc_physics_unlink",
+                "id": "U-I1K!(.xJmJf=SS*8|/",
+                "fields": {
+                  "TARGET_EL": "pinA"
+                }
+              }
+            }
+          },
+          {
+            "type": "mlc_when_click",
+            "id": "N{cQ}_P07K.J~l@[.R8_",
+            "x": 560,
+            "y": 150,
+            "fields": {
+              "TRIGGER_EL": "again"
+            },
+            "next": {
+              "block": {
+                "type": "mlc_physics_reset",
+                "id": "xg_g8ZmBmxg$by6PC%6K",
+                "fields": {
+                  "TARGET_EL": "box"
+                },
+                "next": {
+                  "block": {
+                    "type": "mlc_physics_rope",
+                    "id": "cMpFGeUV73u3_f5_~a(!",
+                    "fields": {
+                      "TARGET_EL": "pinA",
+                      "OTHER_EL": "pinB",
+                      "X": 392
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "interactions": [],
+    "mods": []
+  }
+}

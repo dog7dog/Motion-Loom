@@ -84,6 +84,13 @@ function _syncPlayerUi(ratio) {
   }
   const range = document.getElementById('mp-play-range');
   const label = document.getElementById('mp-play-val');
+  if (range) {
+    // 物理演算は時間を巻き戻せない（シミュレーションは今の状態から先へ進むだけ）
+    const physics = !!document.getElementById('mlc-stage')?.wamPhysicsInfo;
+    range.title = physics
+      ? '動きの途中まで進める（物理演算は巻き戻せません。つまみで止まり、最初からに戻すには ⏮ を押してください）'
+      : '動きの途中まで進める';
+  }
   if (ratio != null && range) range.value = Math.round(ratio * 100);
   if (label && range) label.textContent = range.value + '%';
 }

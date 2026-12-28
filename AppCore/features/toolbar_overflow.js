@@ -88,7 +88,9 @@ function mpInitToolbarOverflow(toolbarId) {
   function flattenedUnits() {
     return [...toolbar.children]
       .filter(c => c !== wrap)
-      .flatMap(mpUnwrapUiWrapper);
+      .flatMap(mpUnwrapUiWrapper)
+      // data-keep が付いたもの（ヘルプ・未保存の印・作品名・状態表示）は、幅が足りなくても「⋯」へ隠さない
+      .filter(c => !c.hasAttribute('data-keep'));
   }
 
   function isOverflowing() {

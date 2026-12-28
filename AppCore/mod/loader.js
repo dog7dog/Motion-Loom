@@ -168,25 +168,17 @@ function _executeZipMod(manifest, files, assetMap) {
 // ── セキュリティ警告ダイアログ ────────────────────────────────
 
 function _showZipSecurityWarning(filename, onConfirm, onCancel) {
-  document.getElementById('zip-sec-modal')?.remove();
-  const modal = document.createElement('div');
-  modal.id = 'zip-sec-modal';
-  modal.innerHTML = `
-    <div id="zip-sec-card">
-      <div class="zip-sec-title">⚠ セキュリティ警告</div>
-      <p class="zip-sec-body">このMODは信頼できる作者のものだけインストールしてください。</p>
-      <p class="zip-sec-sub">MODはJavaScriptコードを実行します。悪意あるMODはブラウザデータに影響する可能性があります。</p>
-      <p class="zip-sec-file"><span>ファイル:</span> ${escapeHtml(filename)}</p>
-      <div class="zip-sec-btns">
-        <button id="zip-sec-cancel">キャンセル</button>
-        <button id="zip-sec-ok">インストール</button>
-      </div>
-    </div>
-  `;
-  document.body.appendChild(modal);
-  modal.querySelector('#zip-sec-ok').addEventListener('click',     () => { modal.remove(); onConfirm(); });
-  modal.querySelector('#zip-sec-cancel').addEventListener('click', () => { modal.remove(); onCancel?.(); });
-  modal.addEventListener('click', e => { if (e.target === modal) { modal.remove(); onCancel?.(); } });
+  mlcCloseDialogContaining('.zip-sec-body');
+  mlcDialog({
+    title: '⚠ セキュリティ警告',
+    html: `<p class="zip-sec-body" style="margin:0 0 8px">このMODは信頼できる作者のものだけインストールしてください。</p>
+      <p class="zip-sec-sub" style="margin:0 0 8px;color:var(--fg2)">MODはJavaScriptコードを実行します。悪意あるMODはブラウザデータに影響する可能性があります。</p>
+      <p class="zip-sec-file" style="margin:0"><span style="color:var(--fg2)">ファイル:</span> ${escapeHtml(filename)}</p>`,
+    buttons: [
+      { label: 'キャンセル', value: false, cancel: true, id: 'zip-sec-cancel' },
+      { label: 'インストール', value: true, kind: 'danger', id: 'zip-sec-ok' }
+    ]
+  }).then(ok => { if (ok) onConfirm(); else if (onCancel) onCancel(); });
 }
 
 // ── ZIPインストール処理 ───────────────────────────────────────
@@ -221,16 +213,16 @@ async function _doInstallZipMod(file) {
     }
 
     if (!manifestEntry) {
-      alert('このMODは無効です。mod.json（または manifest.json）が見つかりません。');
+      await mlcAlert({ title: 'MODをインストールできません', message: 'このMODは無効です。mod.json（または manifest.json）が見つかりません。' });
       setStatus('MODインストール失敗');
       return;
     }
 
     let manifest;
     try { manifest = JSON.parse(await manifestEntry.async('text')); }
-    catch (e) { alert('mod.json の解析に失敗しました: ' + e.message); return; }
+    catch (e) { await mlcAlert({ title: 'MODをインストールできません', message: 'mod.json の解析に失敗しました: ' + e.message }); return; }
 
-    if (!manifest.id) { alert('mod.json に id が指定されていません。'); return; }
+    if (!manifest.id) { await mlcAlert({ title: 'MODをインストールできません', message: 'mod.json に id が指定されていません。' }); return; }
 
     // 全ファイルを展開（rootPrefix を除いた相対パスに正規化）
     const files   = {};
@@ -263,8 +255,16 @@ async function _doInstallZipMod(file) {
 
     await _idbPut({ id: manifest.id, manifest, files });
     const assetMap = _buildBlobUrls(manifest.id, files);
-    _injectZipModStyles(manifest, files, assetMap);
-    _executeZipMod(manifest, files, assetMap);
+    try {
+      _injectZipModStyles(manifest, files, assetMap);
+      _executeZipMod(manifest, files, assetMap);
+    } catch (execErr) {
+      // 動かせないMODを保存したままにすると、起動のたびにエラーになり続ける。
+      // 入れる前の状態へ戻してから、理由を知らせる。
+      try { await _idbDelete(manifest.id); } catch (e2) { /* noop */ }
+      try { _revokeBlobUrls(manifest.id); } catch (e2) { /* noop */ }
+      throw execErr;
+    }
 
     LoadedZipMods.push({ ...manifest, _isZip: true, enabled: true });
     setStatus(`MOD「${manifest.name || manifest.id}」をインストールしました`);
@@ -273,7 +273,7 @@ async function _doInstallZipMod(file) {
 
   } catch (e) {
     console.error('[ZIP MOD install]', e);
-    alert('インストールに失敗しました: ' + e.message);
+    await mlcAlert({ title: 'MODをインストールできませんでした', message: '理由: ' + e.message + '\n\n（このMODは取り込まれていません。アプリはそのまま使えます）' });
     setStatus('MODインストール失敗');
   }
 }
@@ -347,6 +347,15 @@ async function uninstallZipMod(id) {
 
 // ── IndexedDB から起動時に ZIP MOD を復元 ─────────────────────
 
+// 無効化したMODのID（localStorage）。無効のMODは一覧には残るが実行されない。
+function _disabledModIds() { try { return JSON.parse(localStorage.getItem('wamDisabledMods') || '[]'); } catch (e) { return []; } }
+function setModEnabled(id, enabled) {
+  const set = new Set(_disabledModIds());
+  if (enabled) set.delete(id); else set.add(id);
+  try { localStorage.setItem('wamDisabledMods', JSON.stringify([...set])); } catch (e) {}
+}
+const _SAFE_MODS = /[?&]nomods=1(&|$)/.test(location.search);
+
 async function loadZipMods() {
   let records;
   try { records = await _idbGetAll(); }
@@ -354,6 +363,11 @@ async function loadZipMods() {
 
   for (const { manifest, files } of records) {
     if (LoadedZipMods.some(m => m.id === manifest.id)) continue;
+    // セーフモード・無効化されたMODは実行せず、一覧にだけ出す（そこから有効化・削除できる）
+    if (_SAFE_MODS || _disabledModIds().includes(manifest.id)) {
+      LoadedZipMods.push({ ...manifest, _isZip: true, enabled: false, _off: _SAFE_MODS ? 'safe' : 'user' });
+      continue;
+    }
     try {
       const assetMap = _buildBlobUrls(manifest.id, files);
       _injectZipModStyles(manifest, files, assetMap);
@@ -362,6 +376,7 @@ async function loadZipMods() {
     } catch (e) {
       console.error('[ZIP MOD] 起動時実行失敗:', manifest.id, e);
       LoadedZipMods.push({ ...manifest, _isZip: true, enabled: false, error: e.message });
+      setTimeout(() => toast('ti-alert-triangle', 'MOD「' + (manifest.name || manifest.id) + '」を読み込めませんでした（MOD一覧で削除できます）', 'warn'), 1500);
     }
   }
 
@@ -373,7 +388,10 @@ async function loadZipMods() {
 // （以前はサーバーの mods/ フォルダを api/mods 経由で読んでいた）
 
 async function loadMods() {
+  // セーフモード: index.html?nomods=1 で開くとMODを一切読み込まない。
+  // 壊れたMODのせいでアプリが使えないときに、MOD一覧から削除するための入り口。
   await loadZipMods();
+  if (_SAFE_MODS) { setStatus('セーフモード: MODを実行していません（MOD一覧から削除できます）'); return; }
   const n = LoadedZipMods.length;
   setStatus(n ? `MOD ${n}件 読み込み完了` : '準備完了');
 }
@@ -393,7 +411,9 @@ function showModsModal() {
             <strong>${escapeHtml(m.name || m.id)}</strong>
             <span class="mod-level">LEVEL ${escapeHtml(String(m.level || 1))}</span>
             <span class="mod-zip-badge">ZIP</span>
-            <button class="mod-uninstall-btn" data-zip-id="${escapeHtml(m.id)}">アンインストール</button>
+            ${m.enabled ? '' : `<span class="mod-level" style="background:var(--warn)">${m._off === 'safe' ? 'セーフモードで停止中' : (m.error ? '起動に失敗' : '無効')}</span>`}
+            ${_SAFE_MODS ? '' : `<button class="mlc-btn mod-toggle-btn" data-zip-id="${escapeHtml(m.id)}" data-on="${m.enabled ? '1' : '0'}">${m.enabled ? '無効にする' : '有効にする'}</button>`}
+            <button class="mlc-btn danger mod-uninstall-btn" data-zip-id="${escapeHtml(m.id)}">アンインストール</button>
           </div>
           <div class="mod-desc">${escapeHtml(m.description || '説明なし')}</div>
           ${m.author  ? `<div class="mod-meta">作者: ${escapeHtml(m.author)}</div>` : ''}
@@ -403,41 +423,41 @@ function showModsModal() {
       `).join('')
     : '<div class="mod-desc">インストール済みのMODはありません。下のボタンからZIPを選んでインストールしてください。</div>';
 
-  const modal = document.createElement('div');
-  modal.id = 'mod-modal';
-  modal.innerHTML = `
-    <div id="mod-modal-card">
-      <div class="mod-modal-head">
-        <span><i class="ti ti-puzzle"></i> MOD一覧</span>
-        <span class="mod-close" onclick="document.getElementById('mod-modal').remove()">✕</span>
-      </div>
+  mlcCloseDialogContaining('#mod-modal');
+  const html = `<div id="mod-modal">
       <div class="mod-install-bar">
-        <label class="mod-install-btn" title="ZIPファイルからMODをインストール">
+        <label class="mlc-btn primary mod-install-btn" data-tip="ZIPファイルからMODをインストール">
           <i class="ti ti-file-zip"></i> MODをインストール
           <input type="file" accept=".zip" id="zip-mod-input" style="display:none">
         </label>
       </div>
       <div class="mod-modal-body">${items}</div>
-    </div>
-  `;
-
-  modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
-  document.body.appendChild(modal);
-
-  modal.querySelector('#zip-mod-input')?.addEventListener('change', e => {
-    const file = e.target.files?.[0];
-    if (file) { modal.remove(); installZipMod(file); }
-  });
-
-  modal.querySelectorAll('.mod-uninstall-btn').forEach(btn => {
-    btn.addEventListener('click', async e => {
-      e.stopPropagation();
-      const id = btn.dataset.zipId;
-      if (!id) return;
-      if (!confirm(`MOD「${id}」をアンインストールしますか？\n（この操作の後、ページが再読み込みされます）`)) return;
-      await uninstallZipMod(id);
-    });
-  });
+    </div>`;
+  mlcDialog({ title: 'MOD一覧', html, wide: true, buttons: [{ label: '閉じる', value: true, cancel: true }],
+    onOpen: modal => {
+      modal.querySelector('#zip-mod-input')?.addEventListener('change', e => {
+        const file = e.target.files?.[0];
+        if (file) { modal._finish(true); installZipMod(file); }
+      });
+      modal.querySelectorAll('.mod-toggle-btn').forEach(btn => {
+        btn.addEventListener('click', async e => {
+          e.stopPropagation();
+          const turnOn = btn.dataset.on !== '1';
+          setModEnabled(btn.dataset.zipId, turnOn);
+          toast('ti-puzzle', turnOn ? 'MODを有効にしました。再読み込みします…' : 'MODを無効にしました。再読み込みします…');
+          setTimeout(() => location.reload(), 500);
+        });
+      });
+      modal.querySelectorAll('.mod-uninstall-btn').forEach(btn => {
+        btn.addEventListener('click', async e => {
+          e.stopPropagation();
+          const id = btn.dataset.zipId;
+          if (!id) return;
+          if (!await mlcConfirm({ title: 'MODのアンインストール', message: `MOD「${id}」をアンインストールしますか？\n（この操作の後、ページが再読み込みされます）`, okLabel: 'アンインストール', danger: true })) return;
+          await uninstallZipMod(id);
+        });
+      });
+    } });
 }
 
 function escapeHtml(v) {

@@ -11,7 +11,9 @@ function syncProps() {
   empty.style.display = 'none';
   props.style.display = 'block';
 
-  document.getElementById('pp-title').textContent = selected.groupId
+  const _many = typeof selectedGroupMembers === 'function' ? selectedGroupMembers().length : 1;
+  document.getElementById('wm-open').hidden = !selectedGroupMembers().every(s => ['rect','circle'].includes(s.type));
+  document.getElementById('pp-title').textContent = _many > 1 ? `${_many}個を選択中（変更は全部に反映）` : selected.groupId
     ? `グループ / ${selected.name || selected.type}`
     : (selected.name || selected.type);
 
@@ -69,6 +71,10 @@ function _ppRound(v) {
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : '';
 }
 
+function _ppTargets() {
+  return typeof selectedTargets === 'function' ? selectedTargets() : (selected ? [selected] : []);
+}
+
 // 選択中の図形の変更なら、変える前に履歴を積む（⌘Zで戻せるように）。
 // editKey を渡すと、同じ欄を続けて動かしている間は1回の操作にまとめる。
 function _ppBeforeEdit(appliesToSelected, editKey) {
@@ -80,23 +86,25 @@ function _ppBeforeEdit(appliesToSelected, editKey) {
 //   数値欄    : 正確な値を打つ（スライダーの範囲より広く入れられる）
 // apply(v) は「選択中の図形に効くか」を返す
 [
-  ['p-sw', v => { sw = v; return !!selected; }, s => { s.sw = sw; }],
-  ['p-rr', v => { rr = v; return selected?.type === 'rect'; }, s => { s.rr = rr; }],
-  ['p-rot', v => { rot = v; return !!selected; }, s => { s.rot = rot; }],
-  ['p-opa', v => { opa = v; return !!selected; }, s => { s.opa = opa; }],
-  ['p-sides', v => { sides = v; return selected?.type === 'polygon'; }, s => { s.sides = sides; }],
-  ['p-text-size', v => { textFontSize = v; return selected?.type === 'text'; }, s => { s.fontSize = textFontSize; }],
+  ['p-sw', v => { sw = v; return () => true; }, s => { s.sw = sw; }],
+  ['p-rr', v => { rr = v; return s => s.type === 'rect'; }, s => { s.rr = rr; }],
+  ['p-rot', v => { rot = v; return () => true; }, s => { s.rot = rot; }],
+  ['p-opa', v => { opa = v; return () => true; }, s => { s.opa = opa; }],
+  ['p-sides', v => { sides = v; return s => s.type === 'polygon'; }, s => { s.sides = sides; }],
+  ['p-text-size', v => { textFontSize = v; return s => s.type === 'text'; }, s => { s.fontSize = textFontSize; }],
 ].forEach(([id, setDefault, applyToShape]) => {
   const slider = document.getElementById(id);
   const num = document.getElementById(id + '-v');
   if (!slider) return;
 
   const commit = v => {
-    const applies = setDefault(v);
-    if (applies) {
+    const accepts = setDefault(v);
+    // 複数選択中は、選んでいる全部の図形に効かせる（その項目を持つ種類だけ）
+    const targets = selected ? _ppTargets().filter(accepts) : [];
+    if (targets.length) {
       // スライダーと数値欄は同じ値なので、同じ名前でまとめる
       _ppBeforeEdit(true, id);
-      applyToShape(selected);
+      targets.forEach(applyToShape);
       redraw();
     }
   };
@@ -142,9 +150,10 @@ function _ppBeforeEdit(appliesToSelected, editKey) {
 document.getElementById('p-text-font')?.addEventListener('change', e => {
   textFontFamily = e.target.value;
   ensureGoogleFont(textFontFamily);
-  if (selected && selected.type === 'text') {
+  const texts = selected ? _ppTargets().filter(s => s.type === 'text') : [];
+  if (texts.length) {
     _ppBeforeEdit(true);
-    selected.fontFamily = textFontFamily;
+    texts.forEach(s => { s.fontFamily = textFontFamily; });
     redraw();
   }
 });
@@ -153,7 +162,7 @@ document.getElementById('p-text-font')?.addEventListener('change', e => {
 document.getElementById('p-sticky')?.addEventListener('change', e => {
   if (!selected) return;
   _ppBeforeEdit(true);
-  selected.sticky = e.target.checked;
+  _ppTargets().filter(s => !s.groupId).forEach(s => { s.sticky = e.target.checked; });
   syncAll();
   if (typeof setStatus === 'function') {
     setStatus(selected.sticky ? '画面に固定しました' : '固定を解除しました');
@@ -162,7 +171,7 @@ document.getElementById('p-sticky')?.addEventListener('change', e => {
 
 document.getElementById('p-dash').addEventListener('change', e => {
   dash = e.target.value;
-  if (selected) { _ppBeforeEdit(true); selected.dash = dash; redraw(); }
+  if (selected) { _ppBeforeEdit(true); _ppTargets().forEach(s => { s.dash = dash; }); redraw(); }
 });
 
 // ── レイヤーパネル ────────────────────────────────────────────
@@ -246,9 +255,9 @@ function _buildLayerRow(layer, depth) {
   });
   header.querySelector('.lp-color-swatch').addEventListener('click', ev => { ev.stopPropagation(); _layerColorPicker(layer, ev.currentTarget); });
   header.querySelector('.lp-move-folder').addEventListener('click', ev => { ev.stopPropagation(); _showFolderMenu(layer, ev.currentTarget); });
-  header.querySelector('.lp-layer-name').addEventListener('dblclick', ev => {
+  header.querySelector('.lp-layer-name').addEventListener('dblclick', async ev => {
     ev.stopPropagation();
-    const n = prompt('レイヤー名を変更', layer.name);
+    const n = await mlcPrompt({ title: 'レイヤー名の変更', value: layer.name, okLabel: '変更' });
     if (n !== null && n.trim()) { saveState(); layer.name = n.trim(); syncLayers(); }
   });
   header.querySelector('.lp-chevron').addEventListener('click', ev => {
@@ -325,9 +334,9 @@ function _buildFolderRow(folder) {
     inp.addEventListener('change', () => { saveState(); syncLayers(); });
     inp.click();
   });
-  header.querySelector('.lp-layer-name').addEventListener('dblclick', ev => {
+  header.querySelector('.lp-layer-name').addEventListener('dblclick', async ev => {
     ev.stopPropagation();
-    const n = prompt('フォルダ名を変更', folder.name);
+    const n = await mlcPrompt({ title: 'フォルダ名の変更', value: folder.name, okLabel: '変更' });
     if (n !== null && n.trim()) { saveState(); folder.name = n.trim(); syncLayers(); }
   });
   header.querySelector('.lp-chevron').addEventListener('click', ev => {
@@ -374,7 +383,7 @@ function addFolder() {
   setStatus('フォルダを追加しました');
 }
 
-function deleteActiveLayer() {
+async function deleteActiveLayer() {
   const active = layers.find(l => l.id === activeLayerId);
   if (!active) return;
   if (layers.filter(l => l.type !== 'folder').length <= 1 && active.type !== 'folder') {
@@ -384,7 +393,7 @@ function deleteActiveLayer() {
   if (active.type === 'folder') targetIds = targetIds.concat(layers.filter(l => l.parentId === activeLayerId).map(l => l.id));
   const totalShapes = shapes.filter(s => targetIds.includes(s.layerId || 'layer-1')).length;
   const msg = totalShapes > 0 ? `削除対象の図形 ${totalShapes}個も削除されます。よろしいですか？` : '削除しますか？';
-  if (!confirm(msg)) return;
+  if (!await mlcConfirm({ title: 'レイヤーの削除', message: msg, okLabel: '削除', danger: true })) return;
   saveState();
   shapes.splice(0, shapes.length, ...shapes.filter(s => !targetIds.includes(s.layerId || 'layer-1')));
   if (selected && targetIds.includes(selected.layerId || 'layer-1')) { selected = null; multiSelected = []; }

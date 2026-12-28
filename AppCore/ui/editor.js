@@ -25,6 +25,7 @@ function initViewTabs() {
     const isCanvas = view === 'canvas';
     const isEditor = view === 'editor';
     const isDesign = !isCoding && !isCanvas && !isEditor;
+    document.body.dataset.view = isCoding ? 'coding' : isCanvas ? 'canvas' : isEditor ? 'editor' : 'design';
 
     tabDesign?.classList.toggle('active', isDesign);
     tabCoding?.classList.toggle('active', isCoding);
@@ -45,6 +46,24 @@ function initViewTabs() {
       setInteractionPreviewActive(isCanvas);
     }
 
+    // コーディングタブを開く前でも、保存済みのブロックを使えるようにする
+    // （.mlc を開いてすぐキャンバス/エディタを見ると、分岐やくり返しが抜けていた）
+    if ((isCanvas || isEditor) && typeof needsBlocklyLoadForCodegen === 'function' && needsBlocklyLoadForCodegen()) {
+      ensureBlocklyForCodegen().then(ok => {
+        if (!ok) {
+          toast('ti-alert-triangle', 'ブロックを読み込めませんでした。分岐やくり返しを含む動きは、ネットワークに接続してから確認してください', 'warn');
+          return;
+        }
+        if (document.body.dataset.view === 'canvas') {
+          // 反映は regenerate が行う。内容が変わらなければ作り直さない
+          regenerateInteractionsFromBlockly({ ifChanged: true });
+        } else if (document.body.dataset.view === 'editor' && typeof syncGeneratedCodeToEditor === 'function') {
+          regenerateInteractionsFromBlockly();
+          syncGeneratedCodeToEditor();
+        }
+      });
+    }
+
     if (isEditor) {
       initMonacoEditor();
       if (typeof syncGeneratedCodeToEditor === 'function') syncGeneratedCodeToEditor();
@@ -52,7 +71,7 @@ function initViewTabs() {
       setTimeout(() => monacoEditor?.layout(), 30);
     } else if (isCanvas) {
       // パネルのサイズが確定してから縮小率を計算する
-      setTimeout(() => { if (typeof syncDomMirror === 'function') syncDomMirror(); }, 30);
+      setTimeout(() => { if (typeof fitMirrorZoom === 'function') fitMirrorZoom(); }, 30);
     } else if (isCoding) {
       // 初回表示時にBlocklyを読み込む（表示サイズが決まってから注入する）
       setTimeout(() => { if (typeof initCodingTab === 'function') initCodingTab(); }, 30);
@@ -71,9 +90,13 @@ function initViewTabs() {
 
   // レイヤー（デザイン画面のオーバーレイ）
   document.getElementById('layers-btn')?.addEventListener('click', () => {
-    layersPanel?.classList.add('active');
-    syncLayers();
+    if (!layersPanel) return;
+    // ボタンでもう一度押すと閉じる（ウィンドウなので出し入れしやすく）
+    const open = !layersPanel.classList.contains('active');
+    layersPanel.classList.toggle('active', open);
+    if (open) { mlcRestoreLayersWindow(layersPanel); syncLayers(); }
   });
+  mlcInitLayersWindow(layersPanel);
   document.getElementById('btn-close-layers')?.addEventListener('click', () => {
     layersPanel?.classList.remove('active');
   });
@@ -374,8 +397,8 @@ function openCustomFile(name) {
   renderJeFiles();
 }
 
-function createNewJeFile() {
-  let name = prompt('新しいファイル名を入力してください（例: utils.js）', 'new-file.js');
+async function createNewJeFile() {
+  let name = await mlcPrompt({ title: '新しいファイル', message: 'ファイル名を入力してください（例: utils.js）', value: 'new-file.js', okLabel: '作成' });
   if (!name) return;
   name = name.trim();
   if (!name) return;
@@ -388,8 +411,8 @@ function createNewJeFile() {
   openCustomFile(name);
 }
 
-function renameCustomFile(oldName) {
-  const newName = prompt('新しいファイル名を入力してください', oldName);
+async function renameCustomFile(oldName) {
+  const newName = await mlcPrompt({ title: 'ファイル名の変更', message: '新しいファイル名を入力してください', value: oldName, okLabel: '変更' });
   if (!newName || newName.trim() === '' || newName === oldName) return;
   if (window.__jeUserFiles[newName] !== undefined) {
     window.toast?.('ti-alert-triangle', '同名のファイルが既に存在します');
@@ -402,8 +425,8 @@ function renameCustomFile(oldName) {
   renderJeFiles();
 }
 
-function deleteCustomFile(name) {
-  if (!confirm(`「${name}」を削除しますか？`)) return;
+async function deleteCustomFile(name) {
+  if (!await mlcConfirm({ title: 'ファイルの削除', message: `「${name}」を削除しますか？`, okLabel: '削除', danger: true })) return;
   delete window.__jeUserFiles[name];
   persistJeUserFiles();
   if (window.__jeActiveCustomFile === name) {
@@ -520,10 +543,10 @@ function uniqueJeFileName(name) {
 function importLocalFile(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       let name = file.name;
       if (window.__jeUserFiles[name] !== undefined &&
-          !confirm(`「${name}」は既に存在します。上書きしますか？`)) {
+          !await mlcConfirm({ title: 'ファイルの上書き', message: `「${name}」は既に存在します。上書きしますか？`, okLabel: '上書き', cancelLabel: '別名で保存', danger: true })) {
         name = uniqueJeFileName(name);
       }
       window.__jeUserFiles[name] = reader.result;
@@ -851,3 +874,69 @@ function jeLog(msg, type = 'log') {
 // shapes が変わったらコードを自動更新
 const _origSyncAll = syncAll;
 // syncAll は既に定義済みなので、上書きせずに initJSEditor で処理
+
+
+// ── レイヤーウィンドウ: 移動・大きさの記憶 ──────────────────────
+var WAM_LAYERS_WIN_KEY = 'wamLayersWindow';
+
+function mlcClampLayersWindow(win) {
+  const r = win.getBoundingClientRect();
+  const w = Math.min(r.width, innerWidth - 8), h = Math.min(r.height, innerHeight - 8);
+  let left = Math.min(Math.max(4, r.left), Math.max(4, innerWidth - w - 4));
+  let top = Math.min(Math.max(4, r.top), Math.max(4, innerHeight - 40));
+  win.style.left = left + 'px'; win.style.top = top + 'px';
+  win.style.right = 'auto';
+  win.style.width = w + 'px'; win.style.height = h + 'px';
+}
+
+function mlcRestoreLayersWindow(win) {
+  try {
+    const g = JSON.parse(localStorage.getItem(WAM_LAYERS_WIN_KEY) || 'null');
+    if (g && Number.isFinite(g.left) && Number.isFinite(g.top)) {
+      win.style.left = g.left + 'px'; win.style.top = g.top + 'px'; win.style.right = 'auto';
+      if (g.width) win.style.width = g.width + 'px';
+      if (g.height) win.style.height = g.height + 'px';
+    }
+  } catch (_) {}
+  mlcClampLayersWindow(win);
+}
+
+function mlcInitLayersWindow(win) {
+  const head = document.getElementById('layers-panel-header');
+  if (!win || !head) return;
+  const save = () => {
+    // 閉じている間（大きさ0）の値は記録しない
+    if (!win.classList.contains('active')) return;
+    const r = win.getBoundingClientRect();
+    if (r.width < 50 || r.height < 50) return;
+    try { localStorage.setItem(WAM_LAYERS_WIN_KEY, JSON.stringify({ left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) })); } catch (_) {}
+  };
+  head.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    const r = win.getBoundingClientRect();
+    const ox = e.clientX - r.left, oy = e.clientY - r.top;
+    head.setPointerCapture(e.pointerId);
+    const move = ev => {
+      win.style.right = 'auto';
+      win.style.left = Math.min(Math.max(4 - r.width + 80, ev.clientX - ox), innerWidth - 80) + 'px';
+      win.style.top = Math.min(Math.max(4, ev.clientY - oy), innerHeight - 40) + 'px';
+    };
+    const up = () => {
+      head.removeEventListener('pointermove', move);
+      head.removeEventListener('pointerup', up);
+      head.removeEventListener('pointercancel', up);
+      head.removeEventListener('lostpointercapture', up);
+      mlcClampLayersWindow(win); save();
+    };
+    head.addEventListener('pointermove', move);
+    head.addEventListener('pointerup', up);
+    head.addEventListener('pointercancel', up);
+    head.addEventListener('lostpointercapture', up);
+  });
+  // 右下のつまみで大きさを変えたら覚える
+  if (window.ResizeObserver) {
+    let t = null;
+    new ResizeObserver(() => { if (win.classList.contains('active')) { clearTimeout(t); t = setTimeout(save, 200); } }).observe(win);
+  }
+  addEventListener('resize', () => { if (win.classList.contains('active')) mlcClampLayersWindow(win); });
+}

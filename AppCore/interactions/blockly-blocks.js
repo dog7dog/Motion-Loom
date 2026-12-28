@@ -25,7 +25,87 @@
 
 // 制御構造の中でだけ意味を持つブロック（CSSでは表現できないのでJS生成側で扱う）
 //   group: ツールボックスでの置き場所（'time' = 時間、'page' = ページ操作）
+function mlcPhysicsOptions() {
+  const options = mlcShapeDropdownOptionsAll();
+  const ids = new Set(shapes.filter(s => !s.groupId && !s.sticky && _mirrorShapeVisible(s) && s.physics && ['circle','rect'].includes(s.type)).map(s=>String(s.id)));
+  const bodies = options.filter(([,id])=>ids.has(id));
+  // Keep missing targets inert instead of silently selecting the first other body on load.
+  const current = this?.wamSavedId || this?.getValue?.();
+  if (current && !ids.has(current)) bodies.push(['対象外・削除済み ('+String(current).slice(-4)+')',current]);
+  return bodies.length ? bodies : [['「素材と物理演算」で動きを設定してください','']];
+}
+
+function physicsVector(y,limit,step) {
+  return ['X', {num:'X',def:0,min:-limit,max:limit,step},
+          'Y', {num:'Y',def:y,min:-limit,max:limit,step}];
+}
+
 const MLC_FLOW_BLOCKS = {
+  mlc_physics_drag: {group:'physics',command:'drag',parts:[{physics:'TARGET_EL'},'をつかんで投げられるようにする'],
+    tooltip:'ページ表示時につなぎます。固定中の物体は先に固定を解除してください。'},
+  mlc_physics_explode: {group:'physics',command:'explode',parts:[{physics:'TARGET_EL'},'を中心に爆発　半径',
+    {num:'X',def:300,min:1,max:5000,step:1},'px　強さ',{num:'Y',def:900,min:1,max:3000,step:1}],
+    tooltip:'近くの動く物体を外向きに押し出します。中心の物体は残ります。'},
+  mlc_physics_damage: {group:'physics',command:'damage',parts:[{physics:'TARGET_EL'},'に',{num:'X',def:20,min:1,max:10000,step:1},'ダメージを与える'],
+    tooltip:'素材と物理演算で耐久力を1以上に設定してください。'},
+  mlc_physics_repair: {group:'physics',command:'repair',parts:[{physics:'TARGET_EL'},'の耐久力と欠けを修復する'],
+    tooltip:'位置を保って修復します。全壊した物体は「初期状態に戻す」で復元します。'},
+  mlc_physics_strength: {group:'physics',command:'strength',parts:[{physics:'TARGET_EL'},'の素材の強度を',{num:'X',def:100,min:1,max:10000,step:1},'にする'],
+    tooltip:'質量と強度による破壊判定に切り替えます。値が大きいほど壊れにくくなります。'},
+  mlc_physics_threshold: {group:'physics',command:'threshold',parts:[{physics:'TARGET_EL'},'の自動破壊速度を',{num:'X',def:600,min:0,max:5000,step:1},'px/秒にする'],
+    tooltip:'0で自動破壊を無効にします。ガラスは設定値の40%でひびが入ります。'},
+  mlc_physics_crack: {group:'physics',command:'crack',parts:[{physics:'TARGET_EL'},'にひびを入れる']},
+  mlc_physics_cut: {group:'physics',command:'cut',parts:[{physics:'TARGET_EL'},'から',{physics:'OTHER_EL'},'へのロープを',{num:'X',def:50,min:1,max:99,step:1},'% で切る'],
+    tooltip:'最初の物体から指定した割合に最も近い節で切ります。再接続するにはロープをつなぎ直します。'},
+  mlc_physics_break: {group:'physics',command:'break',parts:[{physics:'TARGET_EL'},'を破壊する'],
+    tooltip:'破片は3秒で消えます。物理の初期状態に戻すブロックで復元できます。'},
+  mlc_physics_spring: {group:'physics',command:'spring',parts:[{physics:'TARGET_EL'},'と',{physics:'OTHER_EL'},
+    'をバネでつなぐ　自然長',{num:'X',def:150,min:1,max:5000,step:1},'px　硬さ',{num:'Y',def:4,min:1,max:100,step:1},'%']},
+  mlc_physics_rope: {group:'physics',command:'rope',parts:[{physics:'TARGET_EL'},'と',{physics:'OTHER_EL'},
+    'をロープでつなぐ　長さ',{num:'X',def:200,min:1,max:5000,step:1},'px']},
+  mlc_physics_unlink: {group:'physics',command:'unlink',parts:[{physics:'TARGET_EL'},'のバネ・ロープをすべて外す']},
+  mlc_physics_gravity: {group:'physics', command:'gravity', parts:['重力を', ...physicsVector(1,5,0.1),'にする'],
+    tooltip:'全体の重力。Y は下が正、上が負。X と Y がともに 0 なら無重力です。'},
+  mlc_physics_velocity: {group:'physics', command:'velocity', parts:[{physics:'TARGET_EL'},'の速度を',...physicsVector(-600,3000,1),'にする'],
+    tooltip:'単位は px/秒。右と下が正です。固定中は先に固定を解除してください。'},
+  mlc_physics_kick: {group:'physics', command:'kick', parts:[{physics:'TARGET_EL'},'の速度に',...physicsVector(-400,3000,1),'を加える'],
+    tooltip:'現在の速度に加算します（px/秒）。上向きに跳ばすには Y を負にします。'},
+  mlc_physics_fix: {group:'physics',command:'fix',parts:[{physics:'TARGET_EL'},'をその場に固定する']},
+  mlc_physics_release: {group:'physics',command:'release',parts:[{physics:'TARGET_EL'},'の固定を解除する']},
+  mlc_physics_reset: {group:'physics',command:'reset',parts:[{physics:'TARGET_EL'},'の位置・角度・固定を初期状態に戻す']},
+
+  // ── RC3: 素材・質量・耐久力・力・ロープの見た目 ──
+  mlc_physics_material: {group:'physics',command:'material',parts:[{physics:'TARGET_EL'},'の素材を',
+    {menu:'MATERIAL',options:'WAM_MATERIAL_OPTIONS'},'に変える'],
+    tooltip:'見た目と、反発・摩擦・密度・強度をその素材の標準にします。「初期状態に戻す」で元の素材に戻ります。'},
+  mlc_physics_mass: {group:'physics',command:'mass',parts:[{physics:'TARGET_EL'},'の質量を',{num:'X',def:10,min:0,max:10000,step:0.5},'にする（0で自動）'],
+    tooltip:'相対値です。大きいほど動かしにくく、ぶつかった相手を強く押します。'},
+  mlc_physics_density: {group:'physics',command:'density',parts:[{physics:'TARGET_EL'},'の密度を',{num:'X',def:40,min:1,max:100,step:1},'%にする'],
+    tooltip:'質量を自動にしているときの重さの元です。'},
+  mlc_physics_friction: {group:'physics',command:'friction',parts:[{physics:'TARGET_EL'},'の摩擦を',{num:'X',def:50,min:0,max:100,step:1},'%にする']},
+  mlc_physics_bounce: {group:'physics',command:'bounce',parts:[{physics:'TARGET_EL'},'の反発を',{num:'X',def:50,min:0,max:100,step:1},'%にする']},
+  mlc_physics_durability: {group:'physics',command:'durability',parts:[{physics:'TARGET_EL'},'の耐久力を',{num:'X',def:100,min:0,max:10000,step:1},'にする（満タンにする）'],
+    tooltip:'最大値と現在の値の両方を決めます。0にすると耐久力なし（一撃で壊れる設定）になります。'},
+  mlc_physics_heal: {group:'physics',command:'heal',parts:[{physics:'TARGET_EL'},'の耐久力を',{num:'X',def:20,min:1,max:10000,step:1},'回復する'],
+    tooltip:'満タンになると、ひび・欠けも元に戻ります。'},
+  mlc_physics_partial: {group:'physics',command:'partial',parts:[{physics:'TARGET_EL'},'を部分的に壊す（ひび＋欠け）'],
+    tooltip:'角が欠けて、当たり判定と質量も変わります。全部は壊れません。'},
+  mlc_physics_force: {group:'physics',command:'force',parts:[{physics:'TARGET_EL'},'に力を加える',...physicsVector(-500,50000,10),],
+    tooltip:'瞬間的に押します。質量が大きいほど動きません（力1000で質量25の物体が秒速約400px）。'},
+  mlc_physics_torque: {group:'physics',command:'torque',parts:[{physics:'TARGET_EL'},'に回転力',{num:'X',def:500,min:-100000,max:100000,step:10},'を加える（＋で右回り）'],
+    tooltip:'回転する設定の物体だけに効きます。'},
+  mlc_physics_spin: {group:'physics',command:'spin',parts:[{physics:'TARGET_EL'},'の角速度を',{num:'X',def:180,min:-3600,max:3600,step:5},'度/秒にする'],
+    tooltip:'＋で右回り。回転しない設定の物体には効きません。'},
+  mlc_physics_pause: {group:'physics',command:'pausePhysics',parts:['物理演算を一時停止する'],
+    tooltip:'物体の動きが止まります。「再開する」までそのままです。'},
+  mlc_physics_resume: {group:'physics',command:'resumePhysics',parts:['物理演算を再開する']},
+  mlc_physics_rope_style: {group:'physics',command:'ropeStyle',parts:[{physics:'TARGET_EL'},'と',{physics:'OTHER_EL'},'のロープ　太さ',
+    {num:'X',def:6,min:1,max:24,step:1},'px　色',{menu:'COLOR',options:[['麻色','#eab878'],['赤','#e05252'],['青','#4a90e2'],['黒','#222222'],['白','#f2f2f2'],['金','#e6b93a'],['緑','#4caf6a']]}],
+    tooltip:'ロープをつなぐ前でも後でも設定できます。つなぎ直しても引き継がれます。'},
+  mlc_physics_spring_tune: {group:'physics',command:'springTune',parts:[{physics:'TARGET_EL'},'と',{physics:'OTHER_EL'},'のバネ　硬さ',
+    {num:'X',def:4,min:1,max:100,step:1},'%　減衰',{num:'Y',def:5,min:0,max:100,step:1},'%'],
+    tooltip:'硬いほど強く引き戻し、減衰が大きいほど揺れがすぐ収まります。'},
+
   mlc_wait: { group: 'time', parts: [{ num: 'SEC', def: 0.5, min: 0, max: 600, step: 0.05 }, '秒待つ'] },
   mlc_reset: { group: 'time', parts: [{ el: 'TARGET_EL' }, 'を元に戻す'] },
   mlc_scroll_to: { group: 'page', parts: [{ el: 'TARGET_EL' }, 'までスクロールする'] },
@@ -36,7 +116,7 @@ const MLC_FLOW_BLOCKS = {
   }
 };
 
-const MLC_FLOW_COLOUR = { time: 20, page: 260 };
+const MLC_FLOW_COLOUR = { time: 20, page: 260, physics: 175 };
 
 // アクションの分類ごとのブロックの色
 const MLC_CATEGORY_COLOUR = { action: 210, entrance: 160, exit: 340, loop: 120 };
@@ -68,6 +148,44 @@ const MLC_VALUE_BLOCKS = {
     toCode: () => 'window.innerHeight'
   }
 };
+
+// ── RC3: 物理の値を読むブロック ─────────────────────────────
+// 分岐・比較・変数・計算とそのまま組み合わせられる。読むのはその時点の値。
+// 対象の図形が消えている・物理の対象外のときは、数は0、はい/いいえは「いいえ」になる。
+function _wamGetCode(key) {
+  return b => 'wamGet(' + JSON.stringify(key) + ', ' + JSON.stringify('el-' + safeCssIdent(b.getFieldValue('TARGET_EL') || '')) + ')';
+}
+const MLC_PHYSICS_VALUE_BLOCKS = {
+  mlc_pvalue_health: { text:'現在の耐久力', key:'health', tooltip:'いまの耐久力。耐久力を設定していない物体は0。' },
+  mlc_pvalue_maxhealth: { text:'最大耐久力', key:'maxHealth' },
+  mlc_pvalue_healthpct: { text:'耐久力の割合(%)', key:'percent', tooltip:'満タンが100、全壊が0。耐久力のない物体は100。' },
+  mlc_pvalue_mass: { text:'現在の質量', key:'mass', tooltip:'固定中も、動くときの質量を返します。' },
+  mlc_pvalue_speed: { text:'現在の速さ(px/秒)', key:'speed' },
+  mlc_pvalue_vx: { text:'X方向の速度(px/秒)', key:'vx', tooltip:'右が＋' },
+  mlc_pvalue_vy: { text:'Y方向の速度(px/秒)', key:'vy', tooltip:'下が＋' },
+  mlc_pvalue_angle: { text:'現在の角度(度)', key:'angle' },
+  mlc_pvalue_spin: { text:'角速度(度/秒)', key:'spin' },
+  mlc_pvalue_hitspeed: { text:'直前の衝突の強さ(px/秒)', key:'lastSpeed', tooltip:'いちばん最近の衝突の、ぶつかる速さ。' },
+  mlc_pvalue_hitenergy: { text:'直前の衝突エネルギー', key:'lastEnergy', tooltip:'質量と速さから計算した相対値。「素材の強度」と比べられます。' },
+  mlc_pvalue_x: { text:'現在のX座標', key:'x' },
+  mlc_pvalue_y: { text:'現在のY座標', key:'y' },
+  mlc_pvalue_broken: { text:'は破壊されている', key:'broken', bool:true },
+  mlc_pvalue_fixed: { text:'は固定されている', key:'fixed', bool:true }
+};
+function defineMlcPhysicsValueBlocks() {
+  if (typeof Blockly === 'undefined') return;
+  Object.entries(MLC_PHYSICS_VALUE_BLOCKS).forEach(([type, spec]) => {
+    Blockly.Blocks[type] = {
+      init: function () {
+        const input = this.appendDummyInput();
+        _mlcAppendParts(this, input, [{ physics: 'TARGET_EL' }, spec.bool ? spec.text : 'の' + spec.text]);
+        this.setOutput(true, spec.bool ? 'Boolean' : 'Number');
+        this.setColour(MLC_VALUE_COLOUR);
+        this.setTooltip(spec.tooltip || '');
+      }
+    };
+  });
+}
 
 // 動きの緩急。cubic-bezier / linear() はそのままCSSに書ける形にしてある。
 //   行き過ぎて戻る … 目標を少し超えてから戻る（ポップな印象）
@@ -147,6 +265,24 @@ function _mlcMorphActions(block) {
 //   noElement: トリガー元の図形を持たないもの（ページ表示・キー入力）。
 //   この場合は繋がれたアクションの対象図形をトリガー元として扱う。
 const MLC_TRIGGER_BLOCKS = {
+  mlc_when_collision: {trigger:'collision', parts:[{physics:'TRIGGER_EL'},'が衝突したとき'],
+    tooltip:'他の物体やページの端に触れ始めたときに実行します。'},
+  // ── RC3: 物理イベント（常に命令的なコードで動く）──
+  mlc_when_broken: {trigger:'broken', physics:true, parts:[{physics:'TRIGGER_EL'},'が破壊されたとき'],
+    tooltip:'全壊したときに1回実行します。'},
+  mlc_when_chipped: {trigger:'chipped', physics:true, parts:[{physics:'TRIGGER_EL'},'が部分的に壊れたとき（欠けたとき）'],
+    tooltip:'角が欠けるたびに実行します。'},
+  mlc_when_cracked: {trigger:'cracked', physics:true, parts:[{physics:'TRIGGER_EL'},'にひびが入ったとき']},
+  mlc_when_repaired: {trigger:'repaired', physics:true, parts:[{physics:'TRIGGER_EL'},'が修復されたとき'],
+    tooltip:'「初期状態に戻す」や耐久力の全回復でも実行されます。'},
+  mlc_when_health_below: {trigger:'healthbelow', physics:true, parts:[{physics:'TRIGGER_EL'},'の耐久力が',{num:'X',def:30,min:1,max:100,step:1},'%以下になったとき'],
+    tooltip:'下回った瞬間に1回だけ実行します。修復して上回ると、また実行できるようになります。'},
+  mlc_when_rope_cut: {trigger:'ropecut', physics:true, parts:[{physics:'TRIGGER_EL'},'につながるロープが切れたとき']},
+  mlc_when_collide_pair: {trigger:'collidepair', physics:true, parts:[{physics:'TRIGGER_EL'},'が',{physics:'OTHER_EL'},'に衝突したとき'],
+    tooltip:'この2つが触れ合ったときだけ実行します。'},
+  mlc_when_grabbed: {trigger:'grabbed', physics:true, parts:[{physics:'TRIGGER_EL'},'をつかんだとき'],
+    tooltip:'「つかんで投げられるようにする」を設定した物体が対象です。'},
+  mlc_when_released: {trigger:'released', physics:true, parts:[{physics:'TRIGGER_EL'},'を離したとき']},
   mlc_when_click: {
     trigger: 'click', toggleMode: 'toggle',
     parts: [{ el: 'TRIGGER_EL' }, 'をクリックしたとき']
@@ -505,6 +641,16 @@ function mlcShapeDropdownOptionsAll() {
 function _mlcAppendParts(block, input, parts) {
   parts.forEach(part => {
     if (typeof part === 'string') { input.appendField(part); return; }
+    if (part.physics) {
+      const field = new Blockly.FieldDropdown(mlcPhysicsOptions);
+      const load = field.loadState;
+      field.loadState = function(value) {
+        this.wamSavedId = value;
+        try { load.call(this,value); } finally { delete this.wamSavedId; }
+      };
+      input.appendField(field,part.physics);
+      return;
+    }
     if (part.line) { input.appendField(new Blockly.FieldDropdown(mlcLineDropdownOptions), part.line); return; }
     if (part.el) {
       const options = part.includeHidden ? mlcShapeDropdownOptionsAll : mlcShapeDropdownOptions;
@@ -512,7 +658,12 @@ function _mlcAppendParts(block, input, parts) {
       return;
     }
     if (part.num) { input.appendField(new Blockly.FieldNumber(part.def, part.min, part.max, part.step), part.num); return; }
-    if (part.menu) { input.appendField(new Blockly.FieldDropdown(part.options), part.menu); return; }
+    if (part.menu) {
+      const options = part.options === 'WAM_MATERIAL_OPTIONS'
+        ? Object.entries(wamMaterials).map(([k, m]) => [m.name, k]) : part.options;
+      input.appendField(new Blockly.FieldDropdown(options), part.menu);
+      return;
+    }
     if (part.text) { input.appendField(new Blockly.FieldTextInput(part.def || ''), part.text); return; }
   });
 }
@@ -569,6 +720,7 @@ function defineMlcBlocks() {
   if (typeof Blockly === 'undefined') return;
   defineMlcFlowBlocks();
   defineMlcValueBlocks();
+  defineMlcPhysicsValueBlocks();
 
   Object.entries(MLC_TRIGGER_BLOCKS).forEach(([type, spec]) => _mlcDefineTriggerBlock(type, spec));
   Object.entries(MLC_ACTION_BLOCKS).forEach(([type, spec]) => _mlcDefineActionBlock(type, spec));
@@ -707,11 +859,24 @@ function defineMlcFlowBlocks() {
         _mlcAppendParts(this, this.appendDummyInput(), spec.parts);
         this.setPreviousStatement(true, null);
         this.setNextStatement(true, null);
+        if (spec.tooltip) this.setTooltip(spec.tooltip);
         this.setColour(MLC_FLOW_COLOUR[spec.group] ?? 20);
       }
     };
   });
 }
+
+const MLC_PHYSICS_TOOLBOX = {
+  motion: ['mlc_physics_drag','mlc_physics_gravity','mlc_physics_velocity','mlc_physics_kick','mlc_physics_force','mlc_physics_torque',
+    'mlc_physics_spin','mlc_physics_explode','mlc_physics_fix','mlc_physics_release','mlc_physics_reset','mlc_physics_pause','mlc_physics_resume'],
+  events: ['mlc_when_collision','mlc_when_collide_pair','mlc_when_broken','mlc_when_chipped','mlc_when_cracked','mlc_when_repaired',
+    'mlc_when_health_below','mlc_when_rope_cut','mlc_when_grabbed','mlc_when_released'],
+  material: ['mlc_physics_material','mlc_physics_mass','mlc_physics_density','mlc_physics_friction','mlc_physics_bounce'],
+  destruction: ['mlc_physics_damage','mlc_physics_repair','mlc_physics_durability','mlc_physics_heal','mlc_physics_partial','mlc_physics_break',
+    'mlc_physics_crack','mlc_physics_strength','mlc_physics_threshold'],
+  links: ['mlc_physics_spring','mlc_physics_rope','mlc_physics_cut','mlc_physics_unlink','mlc_physics_rope_style','mlc_physics_spring_tune'],
+  info: Object.keys(MLC_PHYSICS_VALUE_BLOCKS)
+};
 
 function mlcToolboxJson() {
   const blocksIn = (table, pred) => Object.entries(table)
@@ -727,6 +892,13 @@ function mlcToolboxJson() {
       { kind: 'category', name: '出現', colour: String(MLC_CATEGORY_COLOUR.entrance), contents: blocksIn(MLC_ACTION_BLOCKS, s => s.category === 'entrance') },
       { kind: 'category', name: '退場', colour: String(MLC_CATEGORY_COLOUR.exit), contents: blocksIn(MLC_ACTION_BLOCKS, s => s.category === 'exit') },
       { kind: 'category', name: 'ずっと動く', colour: String(MLC_CATEGORY_COLOUR.loop), contents: blocksIn(MLC_ACTION_BLOCKS, s => s.category === 'loop') },
+      // 物理演算は用途ごとに6つに分ける（ブロックIDは変えない。置き場所だけ）
+      { kind: 'category', name: '物理演算', colour: String(MLC_FLOW_COLOUR.physics), contents: b(MLC_PHYSICS_TOOLBOX.motion) },
+      { kind: 'category', name: '物理イベント', colour: '45', contents: b(MLC_PHYSICS_TOOLBOX.events) },
+      { kind: 'category', name: 'マテリアル', colour: '300', contents: b(MLC_PHYSICS_TOOLBOX.material) },
+      { kind: 'category', name: '破壊・耐久力', colour: '0', contents: b(MLC_PHYSICS_TOOLBOX.destruction) },
+      { kind: 'category', name: 'ロープ・バネ', colour: '35', contents: b(MLC_PHYSICS_TOOLBOX.links) },
+      { kind: 'category', name: '物理情報', colour: String(MLC_VALUE_COLOUR), contents: b(MLC_PHYSICS_TOOLBOX.info) },
       { kind: 'category', name: '時間', colour: String(MLC_FLOW_COLOUR.time), contents: blocksIn(MLC_FLOW_BLOCKS, s => s.group === 'time') },
       { kind: 'category', name: 'ページ', colour: String(MLC_FLOW_COLOUR.page),
         contents: blocksIn(MLC_FLOW_BLOCKS, s => s.group === 'page').concat(blocksIn(MLC_VALUE_BLOCKS)) },
@@ -811,6 +983,7 @@ function findScrubWithControlFlow(ws) {
 // 含まれているか。含まれていれば、そのスタックはCSSだけでは表現できないので
 // 命令的なJS（blockly-codegen.js）で駆動する。
 function mlcStackIsImperative(top) {
+  if (top.type === 'mlc_when_collision' || MLC_TRIGGER_BLOCKS[top.type]?.physics) return true;
   let b = top.getNextBlock();
   while (b) {
     if (!MLC_ACTION_BLOCKS[b.type]) return true;

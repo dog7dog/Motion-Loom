@@ -75,14 +75,14 @@ function drawShape(s, dc) {
       dc.rotate((s.rot || 0) * Math.PI / 180);
       dc.beginPath();
       dc.roundRect(-s.w / 2, -s.h / 2, s.w, s.h, s.rr || 0);
-      if (s.fill) { dc.fillStyle = s.color; dc.fill(); }
+      fillWamShape(dc,s);
       dc.stroke();
       break;
     }
     case 'circle': {
       dc.beginPath();
       dc.ellipse(s.cx, s.cy, s.rx, s.ry, (s.rot || 0) * Math.PI / 180, 0, Math.PI * 2);
-      if (s.fill) { dc.fillStyle = s.color; dc.fill(); }
+      fillWamShape(dc,s);
       dc.stroke();
       break;
     }

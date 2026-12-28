@@ -166,6 +166,18 @@ function syncDomMirror() {
   _mirrorStyleEl().textContent = buildMirrorStageCss();
   stage.innerHTML = buildMirrorStageHtml();
 
+  fitMirrorZoom();
+
+  refreshWamPhysics(stage);
+  // ノードを作り直したのでリスナーも失われている。プレビュー中なら貼り直す。
+  if (typeof reattachInteractionListeners === 'function') reattachInteractionListeners();
+}
+
+// 表示領域に合わせた縮小率だけを計算し直す（ステージは作り直さない）。
+// パネルの大きさが確定したあとに呼ぶ。作り直すと物理演算が最初からやり直しになる。
+function fitMirrorZoom() {
+  const stage = document.getElementById('mlc-stage');
+  if (!stage) return;
   // 横がはみ出す場合だけ縮小する。縦は長いページを作れるので基準にしない
   // （高さにも合わせると、縦長のページが極端に小さく表示されてしまう）。
   // はみ出す分はスクロールして見る。
@@ -184,7 +196,4 @@ function syncDomMirror() {
     stage.style.transformOrigin = '';
     stage.style.marginBottom = '';
   }
-
-  // ノードを作り直したのでリスナーも失われている。プレビュー中なら貼り直す。
-  if (typeof reattachInteractionListeners === 'function') reattachInteractionListeners();
 }

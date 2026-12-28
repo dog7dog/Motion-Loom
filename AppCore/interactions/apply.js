@@ -150,8 +150,17 @@ function reattachInteractionListeners() {
   }
 }
 
-function applyInteractions() {
+// 直前に反映した内容の署名。同じ内容の反映を重ねてミラー（と物理演算）を
+// 作り直さないための目印。
+let _lastAppliedSig = null;
+
+// opts.ifChanged: 前回と同じ内容なら何もしない（自動の再反映用）
+function applyInteractions(opts) {
   const { css, js } = generateInteractionCode();
+  const sig = css + '\u0000' + js;
+  if (opts && opts.ifChanged && _interactionPreviewActive && sig === _lastAppliedSig) return { css, js };
+  _lastAppliedSig = sig;
+  window._wamLastProgram = js; // 物理演算が「マテリアルを変更する」の素材表を作るのに使う
   _interactionStyleEl().textContent = _interactionPreviewActive ? css : '';
 
   // ミラーを作り直す → 古いリスナーはノードごと破棄され、
@@ -171,6 +180,7 @@ function setInteractionPreviewActive(on) {
   _interactionPreviewActive = !!on;
 
   if (!_interactionPreviewActive) {
+    _lastAppliedSig = null;
     _interactionStyleEl().textContent = '';
     // 状態クラスはミラーの作り直しで消える
     if (typeof syncDomMirror === 'function') syncDomMirror();

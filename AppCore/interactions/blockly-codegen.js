@@ -34,7 +34,20 @@ const MLC_JS_RUNTIME = [
   '  if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });',
   '}',
   'function mlcScrollTop() { window.scrollTo({ top: 0, behavior: "smooth" }); }',
-  'function mlcOpen(url) { if (url) window.open(url, "_blank", "noopener"); }'
+  'function mlcOpen(url) { if (url) window.open(url, "_blank", "noopener"); }',
+  '// 物理の値を読む。対象が無い・物理の対象外なら 0 / false',
+  'function wamGet(key, id) {',
+  '  var i = wamInfo && wamInfo(), b = i && i.bodies && i.bodies[id];',
+  '  if (!b) return (key === "broken" || key === "fixed") ? false : 0;',
+  '  switch (key) {',
+  '    case "percent": return b.maxHealth ? b.health / b.maxHealth * 100 : 100;',
+  '    case "speed": return Math.hypot(b.vx, b.vy);',
+  '    case "angle": return b.angle * 180 / Math.PI;',
+  '    case "spin": return b.spin * 180 / Math.PI;',
+  '    case "mass": return isFinite(b.mass) ? b.mass : (b.massDyn || 0);',
+  '    default: return b[key];',
+  '  }',
+  '}'
 ].join('\n');
 
 function _mlcJsGen() {
@@ -66,6 +79,25 @@ function registerMlcJsGenerators() {
     return 'await mlcWait(' + Math.round(sec * 1000) + ');\n';
   });
 
+  for (const [type,spec] of Object.entries(MLC_FLOW_BLOCKS)) {
+    if (spec.group !== 'physics') continue;
+    put(type, function(block) {
+      const id = block.getFieldValue('TARGET_EL');
+      const global = ['gravity','pausePhysics','resumePhysics'].includes(spec.command);
+      if (!id && !global) return '';
+      const args = [spec.command, id ? 'el-' + safeCssIdent(id) : ''];
+      if (block.getField('MATERIAL')) args.push(block.getFieldValue('MATERIAL'));
+      else if (block.getField('COLOR')) args.push(Number(block.getFieldValue('X')), block.getFieldValue('COLOR'));
+      else if (block.getField('X')) args.push(Number(block.getFieldValue('X')),Number(block.getFieldValue('Y')));
+      if (block.getField('OTHER_EL')) {
+        const other = block.getFieldValue('OTHER_EL');
+        if (!other || other === id) return '';
+        args.push('el-' + safeCssIdent(other));
+      }
+      return 'wamCommand?.(' + args.map(v=>JSON.stringify(v)).join(', ') + ');\n';
+    });
+  }
+
   put('mlc_reset', function (block) {
     const targetId = block.getFieldValue('TARGET_EL');
     if (!targetId) return '';
@@ -84,6 +116,13 @@ function registerMlcJsGenerators() {
 
   put('mlc_open_url', function (block) {
     return 'mlcOpen(' + JSON.stringify(block.getFieldValue('URL') || '') + ');\n';
+  });
+
+  // 物理の値ブロック: 実行時の状態を読む式（分岐・比較・計算の中で使う）
+  Object.entries(MLC_PHYSICS_VALUE_BLOCKS).forEach(([type, spec]) => {
+    put(type, function (block) {
+      return [_wamGetCode(spec.key)(block), gen.ORDER_FUNCTION_CALL ?? gen.ORDER_ATOMIC ?? 0];
+    });
   });
 
   // 値ブロック: そのまま読める式を返す（分岐や計算の中で使われる）
@@ -171,6 +210,8 @@ function _mlcIndent(code, pad) {
 
 // 図形に直接付けられるトリガーと、対応するDOMイベント
 const MLC_TRIGGER_DOM_EVENT = {
+  collision: 'wam-collision', broken: 'wam-broken', chipped: 'wam-chipped', cracked: 'wam-cracked', repaired: 'wam-repaired',
+  healthbelow: 'wam-health', ropecut: 'wam-cut', collidepair: 'wam-collision', grabbed: 'wam-grab', released: 'wam-release',
   click: 'click', dblclick: 'dblclick', hover: 'mouseenter', press: 'mousedown'
 };
 
@@ -290,6 +331,34 @@ function _mlcWrapTrigger(spec, top, body) {
   }
 
   const domEvent = MLC_TRIGGER_DOM_EVENT[spec.trigger] || 'click';
+
+  // 物理イベント: 実行中に同じ処理が重ならないように・暴走しないようにする。
+  //   busy   … 前の実行が終わるまで、次の発火は無視する（多重発火・無限連鎖の防止）
+  //   n      … 1秒間に20回を超える発火は無視する
+  if (spec.physics) {
+    let cond = '';
+    if (spec.trigger === 'healthbelow') {
+      const pct = Math.max(1, Math.min(100, Number(top.getFieldValue('X')) || 30));
+      cond = '    if (e.detail.percent > ' + pct + ') { was = false; return; }\n    if (was) return;\n    was = true;\n';
+    } else if (spec.trigger === 'collidepair') {
+      const other = top.getFieldValue('OTHER_EL');
+      if (!other) return '';
+      cond = '    if ((e.detail || {}).other !== ' + JSON.stringify('el-' + safeCssIdent(other)) + ') return;\n';
+    }
+    return 'document.querySelectorAll(' + selJson + ').forEach(function (el) {\n'
+      + '  var busy = false, n = 0, t0 = 0, was = false;\n'
+      + '  el.addEventListener(' + JSON.stringify(domEvent) + ', async function (e) {\n'
+      + cond
+      + '    if (busy) return;\n'
+      + '    var now = Date.now(); if (now - t0 > 1000) { t0 = now; n = 0; } if (++n > 20) return;\n'
+      + '    busy = true;\n'
+      + '    try {\n'
+      + _mlcIndent(body, '      ')
+      + '    } catch (err) { console.warn(err); } finally { busy = false; }\n'
+      + '  });\n'
+      + '});\n';
+  }
+
   return 'document.querySelectorAll(' + selJson + ').forEach(function (el) {\n'
     + '  el.addEventListener(' + JSON.stringify(domEvent) + ', async function () {\n'
     + inner
@@ -301,7 +370,7 @@ function _mlcWrapTrigger(spec, top, body) {
 // 制御構造を含まないスタックは宣言的な経路が担当するので、ここでは飛ばす。
 function generateBlocklyProgramJs(ws) {
   const gen = _mlcJsGen();
-  const workspace = ws || (typeof mlcBlocklyWorkspace !== 'undefined' ? mlcBlocklyWorkspace : null);
+  const workspace = ws || (typeof mlcWorkspaceForCodegen === 'function' ? mlcWorkspaceForCodegen() : null);
   if (!gen || !workspace) return '';
 
   registerMlcJsGenerators();
@@ -334,5 +403,10 @@ function generateBlocklyProgramJs(ws) {
   const code = _mlcPolish(gen.finish(out), workspace).trim();
   if (!code) return '';
 
+  // Capture this simulation so delayed blocks cannot affect a replay or another project.
+  if (code.includes('wamCommand?.(') || code.includes('wamGet(')) {
+    return '(function(wamCommand, wamInfo){\n' + MLC_JS_RUNTIME + '\n' + code
+      + '\n})(function () { var s = document.querySelector("#mlc-stage"); return s && s.wamPhysics ? s.wamPhysics.apply(s, arguments) : undefined; }, function () { var s = document.querySelector("#mlc-stage"); return s && s.wamPhysicsInfo ? s.wamPhysicsInfo() : null; });\n';
+  }
   return (hasImperative ? MLC_JS_RUNTIME + '\n\n' : '') + code + '\n';
 }

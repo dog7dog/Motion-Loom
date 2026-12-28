@@ -65,23 +65,71 @@ function loadBlocklyJapanese() {
     .catch(err => console.warn('Blocklyの日本語表示を読み込めませんでした', err));
 }
 
+// ── コーディングタブを開いていないときのコード生成 ─────────────────
+//   Blockly本体はコーディングタブを初めて開くときに読み込む（遅延ロード）。
+//   .mlc を開いてすぐ「プレビュー」「書き出し」をすると、まだワークスペースが無く、
+//   分岐・くり返し・待つ・スクロール移動のような命令的なコードが丸ごと抜け落ちていた。
+//   画面を持たない（headless）ワークスペースに保存済みのブロックを読み込めば、
+//   タブを開かなくても同じコードを作れる。
+let _headlessWs = null;
+let _headlessFor = null;
+
+function _disposeHeadlessWorkspace() {
+  if (_headlessWs) { try { _headlessWs.dispose(); } catch (e) { /* noop */ } }
+  _headlessWs = null; _headlessFor = null;
+}
+
+// コード生成に使うワークスペース（画面ありを優先。無ければ保存済みデータから作る）
+function mlcWorkspaceForCodegen() {
+  if (mlcBlocklyWorkspace) return mlcBlocklyWorkspace;
+  if (!_pendingBlocklyState || typeof Blockly === 'undefined') return null;
+  if (_headlessFor !== _pendingBlocklyState) {
+    _disposeHeadlessWorkspace();
+    try {
+      defineMlcBlocks();
+      const ws = new Blockly.Workspace();
+      Blockly.serialization.workspaces.load(_pendingBlocklyState, ws);
+      _headlessWs = ws;
+      _headlessFor = _pendingBlocklyState;
+    } catch (e) {
+      console.warn('ブロックの読み込み（画面なし）に失敗しました', e);
+      _disposeHeadlessWorkspace();
+      return null;
+    }
+  }
+  return _headlessWs;
+}
+
+// 保存済みのブロックがあるのにBlocklyが未読み込みなら、読み込む。
+// 読み込めたら true。不要なら即 true。ネットワーク失敗なら false。
+function ensureBlocklyForCodegen() {
+  if (mlcBlocklyWorkspace || !_pendingBlocklyState || typeof Blockly !== 'undefined') return Promise.resolve(true);
+  return loadBlockly().then(() => true).catch(err => { console.warn(err); return false; });
+}
+function needsBlocklyLoadForCodegen() {
+  return !mlcBlocklyWorkspace && !!_pendingBlocklyState && typeof Blockly === 'undefined';
+}
+
 // ワークスペースの内容から interactions を作り直し、
 // キャンバスタブを見ているならその場で反映する
-function regenerateInteractionsFromBlockly() {
-  if (!mlcBlocklyWorkspace) return;
+function regenerateInteractionsFromBlockly(opts) {
+  const ws = mlcWorkspaceForCodegen();
+  if (!ws) return;
+  // 旧形式（ブロックなし・動きだけ）のファイルを読み込んだ直後は、空のワークスペースで動きを消さない
+  if (window._wamKeepLegacyInteractions && ws.getAllBlocks(false).length === 0) return;
 
-  const rules = blocklyWorkspaceToInteractions(mlcBlocklyWorkspace);
+  const rules = blocklyWorkspaceToInteractions(ws);
   interactions.splice(0, interactions.length, ...rules);
 
   const warnings = []
     .concat(typeof findInteractionConflicts === 'function' ? findInteractionConflicts() : [])
     .concat(typeof findMissingInteractionTargets === 'function' ? findMissingInteractionTargets() : [])
-    .concat(typeof findScrollValueMisuse === 'function' ? findScrollValueMisuse(mlcBlocklyWorkspace) : [])
-    .concat(typeof findScrubWithControlFlow === 'function' ? findScrubWithControlFlow(mlcBlocklyWorkspace) : []);
+    .concat(typeof findScrollValueMisuse === 'function' ? findScrollValueMisuse(ws) : [])
+    .concat(typeof findScrubWithControlFlow === 'function' ? findScrubWithControlFlow(ws) : []);
   renderCodingPreview(warnings);
 
   if (typeof isInteractionPreviewActive === 'function' && isInteractionPreviewActive()) {
-    applyInteractions();
+    applyInteractions(opts);
   }
 
   // テキストエディタにも同じプログラムを映す
@@ -92,8 +140,9 @@ function regenerateInteractionsFromBlockly() {
 // 「変形」「軌道」は図形の今の位置から差分を出しているので、
 // 書き出す直前など、最新の配置を反映したいときに使う。
 function refreshInteractionsFromBlockly() {
-  if (!mlcBlocklyWorkspace) return false;
-  interactions.splice(0, interactions.length, ...blocklyWorkspaceToInteractions(mlcBlocklyWorkspace));
+  const ws = mlcWorkspaceForCodegen();
+  if (!ws) return false;
+  interactions.splice(0, interactions.length, ...blocklyWorkspaceToInteractions(ws));
   return true;
 }
 
@@ -141,6 +190,7 @@ function initCodingTab() {
     defineMlcBlocks();
 
     mlcBlocklyWorkspace = Blockly.inject(area, {
+      media: 'https://cdn.jsdelivr.net/npm/blockly@' + BLOCKLY_VERSION + '/media/',
       toolbox: mlcToolboxJson(),
       trashcan: true,
       zoom: { controls: true, wheel: true, startScale: 0.9 },
@@ -152,10 +202,13 @@ function initCodingTab() {
       restoreBlocklyState(_pendingBlocklyState);
       _pendingBlocklyState = null;
     }
+    _disposeHeadlessWorkspace();
 
     mlcBlocklyWorkspace.addChangeListener(e => {
       // UIイベント（選択・スクロール等）では作り直さない
       if (e && e.isUiEvent) return;
+      // 読み込み・新規作成による復元で届くイベントは「ユーザーの変更」ではないので、未保存扱いにしない
+      if (Date.now() > _blocklyQuietUntil) { window._wamKeepLegacyInteractions = false; if (typeof markDirty === 'function') markDirty(); }
       scheduleBlocklyRegen();
     });
 
@@ -182,8 +235,24 @@ function serializeBlocklyState() {
   }
 }
 
-function restoreBlocklyState(state) {
-  if (!state) return;
+let _blocklyQuietUntil = 0; // Blocklyのイベントは非同期で届くため、復元直後の短い間は未保存扱いにしない
+function restoreBlocklyState(state, opts) {
+  _blocklyQuietUntil = Date.now() + 600;
+  const clearWhenEmpty = !!(opts && opts.clearWhenEmpty);
+  if (!state) {
+    // 新規作成や、ブロックを持たない旧形式のファイルを開いたとき:
+    // 前の作品のブロックが残らないよう、ワークスペースを空にする
+    if (!clearWhenEmpty) return;
+    _pendingBlocklyState = null;
+    _disposeHeadlessWorkspace();
+    if (mlcBlocklyWorkspace) {
+      try {
+        mlcBlocklyWorkspace.clear();
+        regenerateInteractionsFromBlockly();
+      } catch (e) { console.warn('Blocklyワークスペースを空にできませんでした', e); }
+    }
+    return;
+  }
   if (!mlcBlocklyWorkspace || typeof Blockly === 'undefined') {
     // タブを開いたときに復元する
     _pendingBlocklyState = state;
@@ -194,5 +263,7 @@ function restoreBlocklyState(state) {
     regenerateInteractionsFromBlockly();
   } catch (e) {
     console.warn('Blocklyワークスペースの復元に失敗しました', e);
+    // 復元できないブロックが混ざっていても、作品全体の読み込みは続ける
+    if (typeof toast === 'function') toast('ti-alert-triangle', '一部のブロックを復元できませんでした');
   }
 }

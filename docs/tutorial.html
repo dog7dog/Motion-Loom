@@ -25,6 +25,11 @@
     <p class="lead">図形を配置し、ブロックで動きを付けて、書き出すまでの基本操作を試します。</p>
 
     <section>
+      <h2>はじめに</h2>
+      <p>初回起動のようこそ画面から、8手順の対話型チュートリアルを始められます（右上の ❓ からいつでも再表示）。サンプル作品（25種）から始めることもできます。詳しくは操作マニュアル（docs/USER_MANUAL.md）を参照してください。</p>
+    </section>
+
+    <section>
       <h2>デザインタブ: 図形を作る</h2>
       <article class="step"><span class="step-number">1</span><div><h3>図形を作る</h3><p>右側のツールから四角形や円などを選び、キャンバス上をドラッグします。</p></div></article>
       <article class="step"><span class="step-number">2</span><div><h3>見た目を調整する</h3><p>塗りの色・枠線の色・線幅・角丸・透明度などを、ツールバーと左側のパネルから変更します。</p></div></article>
@@ -37,6 +42,13 @@
       <article class="step"><span class="step-number">2</span><div><h3>トリガーを置く</h3><p>左のパレットから「◯◯をクリックしたとき」のようなトリガーブロック（帽子の形）をワークスペースに置きます。</p></div></article>
       <article class="step"><span class="step-number">3</span><div><h3>アクションをつなぐ</h3><p>トリガーの下に「拡大する」「フェードする」などのアクションブロックをつなぎます。動かす対象は、トリガーとは別の図形も選べます。</p></div></article>
       <article class="step"><span class="step-number">4</span><div><h3>キャンバスタブで確認する</h3><p>上部の「キャンバス」タブを開くと、組んだ動きが実際のDOM/CSSでそのまま動きます。再生バーで途中まで進めて確認することもできます。</p></div></article>
+    </section>
+
+    <section>
+      <h2>物理演算で動かす・壊す</h2>
+      <article class="step"><span class="step-number">1</span><div><h3>素材と物理を決める</h3><p>四角形か円を選び、プロパティの「素材と物理演算」を開きます。素材（ガラス・木・金属など）を選び、「動く」か「固定」にして適用します。</p></div></article>
+      <article class="step"><span class="step-number">2</span><div><h3>ブロックで操作する</h3><p>コーディングタブの「物理演算」「破壊・耐久力」「ロープ・バネ」から、押す・壊す・ロープでつなぐブロックをトリガーの下につなぎます。</p></div></article>
+      <article class="step"><span class="step-number">3</span><div><h3>サンプルで試す</h3><p>ファイル &gt; サンプルを開く で「物理演算」「マテリアル」「破壊表現」を選ぶと、ドミノ倒し・振り子・崩れる壁などをそのまま触れます。</p></div></article>
     </section>
 
     <section>
@@ -57,7 +69,7 @@
         <li>作りたい内容を自然な文章で入力するか、クイックアクションのチップを押します。</li>
         <li>生成されたコードをプレビューで確認してから適用します。</li>
       </ol>
-      <div class="note">生成コードには誤りが含まれる場合があります。内容を確認してから適用してください。APIキーはブラウザに平文で保存されるため、共有端末では使わないでください。</div>
+      <div class="note">適用前に別スレッドで安全確認をします（無限ループは実行を見送り）。実行中に重い図形は自動停止され、異常終了後は「AIコード停止モード」で起動します。生成コードには誤りが含まれる場合があります。内容を確認してから適用してください。APIキーはブラウザに平文で保存されるため、共有端末では使わないでください。</div>
     </section>
 
     <section>
@@ -67,7 +79,7 @@
         <li>「MODをインストール」からZIPファイルを選択します。</li>
         <li>警告内容を確認してインストールします。</li>
       </ol>
-      <div class="note">アンインストールすると、確認ののちページが再読み込みされます。</div>
+      <div class="note">MOD一覧から「無効にする」ことも、アンインストールすることもできます（どちらも再読み込みされます）。MODが原因で不調なときは <code>index.html?nomods=1</code> で開いてください。</div>
     </section>
   </main>
 

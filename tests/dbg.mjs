@@ -1,0 +1,10 @@
+import { chromium } from 'playwright'; import { APP_URL } from './lib.mjs';
+const b = await chromium.launch({ channel: 'chrome' }); const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+await p.addInitScript(() => { localStorage.setItem('wamWelcomeSeen', '1'); localStorage.setItem('wamTutorialDone', '1'); });
+await p.goto(APP_URL); await p.waitForTimeout(1200);
+const info = () => p.evaluate(() => { const e = document.getElementById('help-btn'); const r = e.getBoundingClientRect(); let a = e, chain = []; while (a && a !== document.body) { const cs = getComputedStyle(a); if (cs.display === 'none' || cs.visibility === 'hidden') chain.push(a.id || a.className); a = a.parentElement; } return { w: r.width, h: r.height, hiddenBy: chain, view: document.body.dataset.view }; });
+console.log('start', await info());
+await p.click('#ai-btn'); await p.waitForTimeout(700); console.log('ai open', await info()); await p.click('#ai-close-btn'); await p.waitForTimeout(300); console.log('ai closed', await info()); await p.click('#mods-btn'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); console.log('after mods', await info()); await p.click('#tab-coding'); await p.waitForTimeout(1500); console.log('coding', await info());
+await p.click('#tab-design'); await p.waitForTimeout(500); console.log('design after coding', await info());
+await p.click('#tab-editor'); await p.waitForTimeout(1500); await p.click('#tab-canvas'); await p.waitForTimeout(800); await p.click('#tab-design'); await p.waitForTimeout(500); console.log('design after editor,canvas', await info());
+await b.close();

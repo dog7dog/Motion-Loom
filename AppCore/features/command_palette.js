@@ -32,7 +32,7 @@ function mpCommands() {
     { icon: 'ti-layout-align-center', name: '下揃え', keys: '', run: call('mpAlign', 'bottom') },
     { icon: 'ti-layout-align-middle', name: '水平中央揃え', keys: '', run: call('mpAlign', 'cx') },
     { icon: 'ti-layout-align-middle', name: '垂直中央揃え', keys: '', run: call('mpAlign', 'cy') },
-    { icon: 'ti-grid-4x4', name: 'グリッド表示切替', keys: '⌘G', run: call('mpToggleGrid') },
+    { icon: 'ti-grid-4x4', name: 'グリッド表示切替', keys: '⌘B', run: call('mpToggleGrid') },
     { icon: 'ti-magnet', name: 'スナップ切替', keys: '', run: call('mpToggleSnap') },
     { icon: 'ti-zoom-in', name: 'ズームイン', keys: '⌘+', run: call('mpZoomIn') },
     { icon: 'ti-zoom-out', name: 'ズームアウト', keys: '⌘-', run: call('mpZoomOut') },
@@ -125,7 +125,7 @@ function mpShowShortcuts() {
     ]],
     ['編集', [
       ['⌘Z', '元に戻す'], ['⌘⇧Z', 'やり直す'], ['⌘C', 'コピー'], ['⌘V', '貼り付け'],
-      ['⌘D', '複製'], ['Del', '削除'], ['⌘G', 'グループ化'], ['⌘U', 'グループ解除'],
+      ['⌘D', '複製'], ['Delete', '削除'], ['Esc', '選択を外す'], ['⌘G', 'グループ化'], ['⌘U', 'グループ解除'],
       ['⌘]', '前面へ'], ['⌘[', '背面へ'],
     ]],
     ['画像', [
@@ -135,7 +135,7 @@ function mpShowShortcuts() {
     ]],
     ['表示', [
       ['⌘+', 'ズームイン'], ['⌘-', 'ズームアウト'], ['⌘0', 'ズームリセット'],
-      ['G', 'グリッド'], ['Space+ドラッグ', 'パン'],
+      ['⌘B', 'グリッド'], ['Space+ドラッグ', 'パン'],
     ]],
     ['ファイル / パネル', [
       ['⌘S', '保存'], ['⌘P', 'プレビュー'], ['⌘K', 'コマンドパレット'],

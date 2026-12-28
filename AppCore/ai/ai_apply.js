@@ -21,15 +21,13 @@ function aiCheckDangerWords(code) {
   return found;
 }
 
-function aiConfirmDanger(code) {
+async function aiConfirmDanger(code) {
   const found = aiCheckDangerWords(code);
   if (!found.length) return true;
-  return confirm(
-    '⚠ 生成コードに注意が必要なワードが含まれています:\n\n' +
-    '  ' + found.join(', ') + '\n\n' +
-    '外部通信やデータ保存を行う可能性があります。\n' +
-    '内容を確認済みの場合のみ実行してください。実行しますか？'
-  );
+  return mlcConfirm({
+    title: '⚠ 注意が必要なコードです',
+    message: '生成コードに次のワードが含まれています:\n\n  ' + found.join(', ') + '\n\n外部通信やデータ保存を行う可能性があります。\n内容を確認済みの場合のみ実行してください。実行しますか？',
+    okLabel: '実行する', cancelLabel: 'やめる', danger: true });
 }
 
 function aiCompile(code) {
@@ -77,7 +75,7 @@ function _aiGatedApiFor(shape, api) {
   }
   api.registerShapeType('ai-code', {
     draw(ctx2, s) {
-      if (s.hidden) return;
+      if (s.hidden || !aiShapeRunnable(s)) return;
       if (!s._fn) {
         try { s._fn = aiCompile(s.code || ''); }
         catch (e) { s._fn = null; s._err = e.message; return; }
@@ -88,8 +86,11 @@ function _aiGatedApiFor(shape, api) {
         ctx2.globalAlpha = (s.opa == null ? 100 : s.opa) / 100;
         // タイムライン(animT)は廃止したので、ページ表示からの経過秒数で動かす
         const t = (typeof mpElapsedSeconds === 'function') ? mpElapsedSeconds() : 0;
+        const t0 = performance.now();
         s._fn(ctx2, cv, cv.width, cv.height, _aiGatedApiFor(s, window.AnimationApp), t);
+        aiReportFrame(s, performance.now() - t0, false);
       } catch (e) {
+        aiReportFrame(s, 0, true);
         if (!s._err) {
           s._err = e.message;
           console.error('[AI code error]', e);
@@ -140,6 +141,7 @@ requestAnimationFrame(_aiAnimTick);
 //   継続的に描き直す（書き出したページ側は site_export.js が同じ仕組みを
 //   自己完結した形で埋め込む）。
 function _aiRunOnMirrorCanvas(canvasEl, s, api, t) {
+  if (!aiShapeRunnable(s)) return;
   if (!s._fn) {
     try { s._fn = aiCompile(s.code || ''); }
     catch (e) { s._fn = null; return; }
@@ -147,8 +149,11 @@ function _aiRunOnMirrorCanvas(canvasEl, s, api, t) {
   const ctx2 = canvasEl.getContext('2d');
   ctx2.save();
   try {
+    const t0 = performance.now();
     s._fn(ctx2, canvasEl, canvasEl.width, canvasEl.height, _aiGatedApiFor(s, api), t);
+    aiReportFrame(s, performance.now() - t0, false);
   } catch (e) {
+    aiReportFrame(s, 0, true);
     s._fn = null;
   }
   ctx2.restore();
@@ -174,8 +179,8 @@ requestAnimationFrame(_aiMirrorTick);
 // ── プレビュー（コード編集可能） ──────────────────────────────
 let _aiPreviewRAF = null;
 
-function aiPreviewCode(code) {
-  if (!aiConfirmDanger(code)) return;
+async function aiPreviewCode(code) {
+  if (!await aiConfirmDanger(code)) return;
   aiClosePreview();
 
   const w = (typeof cv !== 'undefined' && cv.width) ? cv.width : 640;
@@ -204,6 +209,9 @@ function aiPreviewCode(code) {
       </div>
     </div>`;
   document.body.appendChild(overlay);
+  overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true');
+  const _escClose = e => { if (e.key === 'Escape') { document.removeEventListener('keydown', _escClose, true); aiClosePreview(); } };
+  document.addEventListener('keydown', _escClose, true);
 
   const pcv = overlay.querySelector('#ai-preview-cv');
   const pctx = pcv.getContext('2d');
@@ -216,9 +224,19 @@ function aiPreviewCode(code) {
   const bg = (typeof canvasBg !== 'undefined') ? canvasBg : '#111111';
   let start = performance.now();
 
+  let probeSeq = 0;
   function recompile() {
-    try { fn = aiCompile(currentCode); errEl.textContent = ''; start = performance.now(); }
-    catch (e) { fn = null; errEl.textContent = '構文エラー: ' + e.message; }
+    fn = null;
+    try { aiCompile(currentCode); } catch (e) { errEl.textContent = '構文エラー: ' + e.message; return; }
+    // 別スレッドで試走してから、問題がなければ本番のプレビューを動かす（無限ループでも画面が固まらない）
+    const seq = ++probeSeq;
+    errEl.textContent = '安全確認中…';
+    aiProbe(currentCode, pcv.width, pcv.height).then(r => {
+      if (seq !== probeSeq) return;
+      if (!r.ok) { errEl.textContent = '⚠ 実行を見送りました: ' + r.message; return; }
+      try { fn = aiCompile(currentCode); errEl.textContent = ''; start = performance.now(); }
+      catch (e) { errEl.textContent = '構文エラー: ' + e.message; }
+    });
   }
   recompile();
 
@@ -274,9 +292,24 @@ function aiClosePreview() {
 }
 
 // ── 適用 ─────────────────────────────────────────────────────
-function aiApplyCode(code, opts) {
+async function aiApplyCode(code, opts) {
   opts = opts || {};
-  if (!opts.skipConfirm && !aiConfirmDanger(code)) return;
+  if (!opts.skipConfirm && !await aiConfirmDanger(code)) return;
+  if (wamAiSafeMode) { toast('ti-shield-check', 'AIコード停止モード中のため適用できません。帯の「AIコードを再開」を押してください', 'warn'); return; }
+  // 実行前の自動バックアップ（直前の状態へ ⌘Z で戻せるほか、復旧用に控えも残す）
+  try { if (typeof mpDoAutosave === 'function') mpDoAutosave(); } catch (e) {}
+  const warns = aiStaticWarnings(code);
+  setStatus('AIコードを安全確認中…');
+  const probe = await aiProbe(code, (typeof cv !== 'undefined' && cv.width) || 640, (typeof cv !== 'undefined' && cv.height) || 360);
+  if (!probe.ok) {
+    const go = await mlcConfirm({ title: 'このAIコードは適用しない方がよさそうです',
+      message: '事前チェックで問題が見つかりました:\n\n' + probe.message + (warns.length ? '\n\n注意: ' + warns.join(' / ') : '') + '\n\n適用しても、問題が続く場合は自動で停止されます。それでも適用しますか？',
+      okLabel: '適用する', cancelLabel: 'やめる', danger: true });
+    if (!go) { setStatus('AIコードの適用を中止しました'); return; }
+  } else if (warns.length) {
+    const go = await mlcConfirm({ title: '注意が必要な記述があります', message: warns.join('\n') + '\n\n事前チェックは通りましたが、適用しますか？', okLabel: '適用する', cancelLabel: 'やめる' });
+    if (!go) return;
+  }
 
   const api = window.AnimationApp;
   const usesApi = /\bapi\s*\.\s*(addShape|addObject|createLayer|setSelectedPatch|removeObject|updateObject|registerShapeType|registerBrush|registerTool|registerUI)\b/.test(code);
@@ -350,14 +383,14 @@ function aiSendToEditor(code, suggestedName) {
 
 // ── AI生成コードをMODとしてインストール ───────────────────────
 async function aiInstallAsMod(code) {
-  if (!aiConfirmDanger(code)) return;
+  if (!await aiConfirmDanger(code)) return;
 
   // registerMod の id を推測
   let guessId = '';
   const m = code.match(/registerMod\s*\(\s*\{[\s\S]*?id\s*:\s*["']([a-zA-Z0-9_]+)["']/);
   if (m) guessId = m[1].toLowerCase();
 
-  let modId = prompt('インストールするMODのID（英小文字・数字・_のみ）', guessId || 'ai_mod');
+  let modId = await mlcPrompt({ title: 'MODとして保存', message: 'MODのID（英小文字・数字・_のみ）', value: guessId || 'ai_mod', okLabel: 'インストール' });
   if (!modId) return;
   modId = modId.trim().toLowerCase();
   if (!/^[a-z0-9_]{1,40}$/.test(modId)) {
@@ -385,7 +418,7 @@ async function aiInstallAsMod(code) {
     setStatus('AI MODインストール完了: ' + res.id);
   } catch (e) {
     if (e.exists) {
-      if (confirm(`MOD「${modId}」は既に存在します。上書きしますか？`)) {
+      if (await mlcConfirm({ title: 'MODの上書き', message: `MOD「${modId}」は既に存在します。上書きしますか？`, okLabel: '上書き', danger: true })) {
         try {
           const res = await AIClient.installMod({
             mod_id: modId, name: modId, description: 'AIが生成したMOD',

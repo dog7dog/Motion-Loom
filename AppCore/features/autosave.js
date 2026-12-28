@@ -17,6 +17,8 @@ function mpDoAutosave() {
   if (!mpAutosaveEnabled()) return;
   if (typeof serializeProject !== 'function') return;
   if (!shapes || !shapes.length) return; // 空なら保存しない
+  // 保存済み・読み込み直後など、変更が無いときは控えを作らない
+  if (typeof isProjectDirty === 'function' && !isProjectDirty()) return;
   try {
     const data = serializeProject();
     const json = JSON.stringify(data);
@@ -63,7 +65,7 @@ function mpCheckRecovery() {
       <i class="ti ti-history"></i>
       <div>
         <div class="mp-rec-title">前回の作業を復元しますか？</div>
-        <div class="mp-rec-sub">${saved.name} · ${saved.shapeCount || 0}図形 · ${when}</div>
+        <div class="mp-rec-sub">${mlcEscapeHtml(saved.name)} · ${Number(saved.shapeCount) || 0}図形 · ${mlcEscapeHtml(when)}</div>
       </div>
     </div>
     <div class="mp-rec-btns">
@@ -78,10 +80,17 @@ function mpCheckRecovery() {
       if (typeof deserializeProject === 'function') {
         deserializeProject(saved.data);
         const pn = document.getElementById('proj-name');
-        if (pn && saved.name) pn.textContent = saved.name;
+        if (pn && saved.name) pn.textContent = String(saved.name);
+        // 復元した内容はファイルとしては未保存なので、保存を促すためdirtyに戻す
+        if (typeof markDirty === 'function') markDirty();
+        _mpLastAutosaveHash = '';
+        mpDoAutosave(); // 復元直後にまた落ちても失われないよう、すぐ控え直す
         toast('ti-check', '前回の作業を復元しました');
       }
-    } catch (e) { toast('ti-alert-triangle', '復元に失敗しました'); }
+    } catch (e) {
+      console.error(e);
+      toast('ti-alert-triangle', '復元に失敗しました（今の作品はそのままです）');
+    }
     el.remove();
   };
   document.getElementById('mp-rec-dismiss').onclick = () => {

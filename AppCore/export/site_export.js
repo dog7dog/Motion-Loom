@@ -12,7 +12,7 @@
 // 書き出したページでもここだけは実際にJSを動かして描く必要がある。
 function buildAiCodeRuntimeJs() {
   const list = (typeof shapes !== 'undefined' ? shapes : [])
-    .filter(s => s && s.type === 'ai-code' && !s.hidden && s.code);
+    .filter(s => s && s.type === 'ai-code' && !s.hidden && !s.aiDisabled && s.code);
   if (!list.length) return '';
 
   const entries = list.map(s => {
@@ -61,7 +61,7 @@ function buildSiteParts() {
   const { css: interactionCss, js: interactionJs } =
     typeof generateInteractionCode === 'function' ? generateInteractionCode() : { css: '', js: '' };
   const aiCodeJs = buildAiCodeRuntimeJs();
-  const js = [interactionJs, aiCodeJs].filter(s => s && s.trim()).join('\n\n');
+  const js = [wamPhysicsScript(interactionJs), interactionJs, aiCodeJs].filter(s => s && s.trim()).join('\n\n');
 
   const stageCss =
     '#mlc-stage {\n'
@@ -78,10 +78,27 @@ function buildSiteParts() {
   return { stageCss, shapesCss, interactionCss, js, bodyHtml };
 }
 
+// 同じ素材の画像（data URL）が図形の数だけ並ぶとファイルが大きくなるため、
+// 2回以上出てくるものは CSS 変数に1度だけ書き、各図形は var() で参照する。
+function dedupeTextureUrls(parts) {
+  const re = /url\(data:[^)]*\)/g;
+  const count = new Map();
+  for (const text of parts) for (const m of text.match(re) || []) count.set(m, (count.get(m) || 0) + 1);
+  const vars = [];
+  const names = new Map();
+  for (const [url, n] of count) if (n > 1) { names.set(url, '--wam-tex' + vars.length); vars.push(url); }
+  if (!vars.length) return { parts, rootCss: '' };
+  const swap = text => text.replace(re, m => names.has(m) ? 'var(' + names.get(m) + ')' : m);
+  const rootCss = ':root {\n' + vars.map((u, i) => '  --wam-tex' + i + ': ' + u + ';').join('\n') + '\n}\n\n';
+  return { parts: parts.map(swap), rootCss };
+}
+
 // そのまま貼れる1枚のHTMLを組み立てる
 function buildSiteHtml() {
-  const { stageCss, shapesCss, interactionCss, js, bodyHtml } = buildSiteParts();
-  const title = (document.getElementById('proj-name')?.textContent || 'Magic Paint').replace('.mlc', '');
+  let { stageCss, shapesCss, interactionCss, js, bodyHtml } = buildSiteParts();
+  const dd = dedupeTextureUrls([shapesCss, bodyHtml]);
+  [shapesCss, bodyHtml] = dd.parts;
+  const title = (document.getElementById('proj-name')?.textContent || 'WEBAnimationMaker').replace('.mlc', '');
 
   return '<!DOCTYPE html>\n'
     + '<html lang="ja">\n<head>\n<meta charset="UTF-8">\n'
@@ -91,7 +108,7 @@ function buildSiteHtml() {
     + 'body { margin: 0; display: flex; justify-content: center; align-items: center;\n'
     + '       min-height: 100vh; background: #1b1b1b; }\n\n'
     + '/* ── ステージ ── */\n' + stageCss + '\n\n'
-    + '/* ── 図形 ── */\n' + shapesCss + '\n\n'
+    + '/* ── 図形 ── */\n' + dd.rootCss + shapesCss + '\n\n'
     + '/* ── インタラクション ── */\n' + (interactionCss || '/* なし */') + '\n'
     + '</style>\n</head>\n<body>\n'
     + '<div id="mlc-stage">\n' + bodyHtml + '\n</div>\n'
@@ -99,7 +116,21 @@ function buildSiteHtml() {
     + '</body>\n</html>\n';
 }
 
-function exportSiteHtml() {
+// コーディングタブをまだ開いていなくても、保存済みのブロックから出力できるようにする。
+// ブロックの読み込みに失敗した（ネットワークなし）ときは、抜け落ちる内容を伝えて確認する。
+async function _prepareBlocksForOutput(actionLabel) {
+  if (typeof needsBlocklyLoadForCodegen !== 'function' || !needsBlocklyLoadForCodegen()) return true;
+  if (typeof setStatus === 'function') setStatus('ブロックを読み込んでいます…');
+  if (await ensureBlocklyForCodegen()) return true;
+  return mlcConfirm({
+    title: 'ブロックを読み込めませんでした',
+    message: 'ネットワークに接続できないため、分岐・くり返し・待つ・スクロール移動を使った動きは含まれません。\n' + actionLabel + 'を続けますか？',
+    okLabel: 'このまま続ける', danger: true
+  });
+}
+
+async function exportSiteHtml() {
+  if (!(await _prepareBlocksForOutput('書き出し'))) return;
   if (typeof ensureShapeIds === 'function') ensureShapeIds();
   const html = buildSiteHtml();
   const blob = new Blob([html], { type: 'text/html' });
@@ -116,6 +147,7 @@ function exportSiteHtml() {
 
   if (typeof closeFileMenu === 'function') closeFileMenu();
   if (typeof toast === 'function') toast('ti-file-export', 'HTMLを書き出しました');
+  window.dispatchEvent(new CustomEvent('wam:export'));
 }
 
 // 直前に開いたプレビュー窓。ここの表示サイズが「実際の1ページ」になる。
@@ -157,7 +189,10 @@ function getSitePreviewViewport() {
 //     「1ページをプレビューに合わせる」で基準にする窓は、キャンバスの
 //     大きさから決めると堂々巡りになる（窓に合わせる→次はその窓の大きさが
 //     基準になる…）ので、実際の閲覧に近い大きさで開く。
-function openSitePreview(opts = {}) {
+async function openSitePreview(opts = {}) {
+  if (typeof needsBlocklyLoadForCodegen === 'function' && needsBlocklyLoadForCodegen()) {
+    if (!(await _prepareBlocksForOutput('プレビュー'))) return;
+  }
   if (typeof ensureShapeIds === 'function') ensureShapeIds();
   const blob = new Blob([buildSiteHtml()], { type: 'text/html' });
   const url = URL.createObjectURL(blob);

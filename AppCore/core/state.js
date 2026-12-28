@@ -105,12 +105,19 @@ function setStatus(msg) {
   document.getElementById('status-txt').textContent = msg;
 }
 
-function toast(icon, msg) {
+// 画面下の通知。連続で呼んでも、前の通知の消えるタイマーが
+// 新しい通知を途中で消さないようにしてある。kind: 'ok'(既定) | 'warn' | 'error'
+let _toastTimer = null;
+function toast(icon, msg, kind) {
   const el = document.getElementById('toast');
+  if (!el) return;
+  if (!kind) kind = /alert|x$|circle-x|ban|off/.test(icon || '') ? 'warn' : 'ok';
   el.querySelector('i').className = 'ti ' + icon;
+  el.dataset.kind = kind;
   document.getElementById('toast-msg').textContent = msg;
   el.classList.add('show');
-  setTimeout(() => el.classList.remove('show'), 2400);
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => el.classList.remove('show'), kind === 'ok' ? 2400 : 4200);
 }
 
 // テキスト入力中かどうかを判定する（グローバルなキーボードショートカットを
@@ -124,6 +131,18 @@ function isTypingContext(el) {
   if (el.isContentEditable) return true;
   if (el.closest && el.closest('.monaco-editor')) return true;
   return false;
+}
+
+// いま見ている画面（'design' | 'coding' | 'canvas' | 'editor'）。showView が更新する。
+function currentView() { return document.body.dataset.view || 'design'; }
+// ダイアログやパレットが前面に出ているか
+function isOverlayOpen() {
+  return !!document.querySelector('.mlc-modal-overlay, #canvas-size-modal, #mp-palette, .mp-overlay');
+}
+// デザイン画面専用のショートカット（削除・ツール切替・複製など）を受けてよい状態か。
+// コーディング/キャンバス/エディタ画面で Delete を押しても、裏の図形を消さないために使う。
+function isDesignShortcutContext() {
+  return currentView() === 'design' && !isOverlayOpen() && !isTypingContext();
 }
 
 // 生成コード/AI生成コードに渡す経過秒数。タイムライン(animT)の代わりに
