@@ -14,11 +14,11 @@
 | 2 実MOD | 完了(neon_mod.zip+git履歴の旧MOD7種, 有効/無効, テスト) | |
 | 3 AIフリーズ | 完了(Worker試走+監視+復旧+テスト) | |
 | 4 互換性 | 完了(tests/compat.mjs; 旧形式interactions保持を修正) 3エンジン結果は docs/COMPATIBILITY_REPORT.md | |
-| 5 モーダル | 完了 |
+| 5 モーダル | 完了 | |
 | 6 ツールチップ | 完了 | |
-| 7 ドキュメント | 完了(QUICKSTART/USER_MANUAL/KNOWN_ISSUES/各レポート) |
+| 7 ドキュメント | 完了(QUICKSTART/USER_MANUAL/KNOWN_ISSUES/各レポート) | |
 | 8 スクリーンショット | 完了(docs/images 8枚) |
 | 9 バージョン | 完了(CHANGELOG含む) |
 | 10 サンプル+15 | 完了(25作品, 検索/絞込, 遅延読込, テスト更新) | |
 | 11 高速化 | 完了(測定のみ。ボトルネック無し→最適化なし。samples.js 遅延化) tests/perf.mjs | |
-| 12 最終テスト | 完了: 37項目×3エンジン全合格 |
+| 12 最終テスト | 完了: 37項目×3エンジン全合格 | |

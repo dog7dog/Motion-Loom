@@ -49,6 +49,7 @@
         <a class="sub" href="#api-util">ユーティリティ</a>
         <a class="sub" href="#api-getObjectsBy">getObjectsBy 系</a>
         <a class="sub" href="#api-getAsset">getAsset</a>
+        <a class="sub" href="#api-physics">physics（物理演算）</a>
         <a class="sub" href="#api-libraries">libraries</a>
       </div>
       <div class="doc-toc-group">
@@ -198,6 +199,7 @@
           <a href="#api-util">toast / setStatus</a>
           <a href="#api-getObjectsBy">getObjectsBy*</a>
           <a href="#api-getAsset">getAsset</a>
+          <a href="#api-physics">physics</a>
           <a href="#api-libraries">libraries</a>
         </div>
       </section>
@@ -385,7 +387,7 @@ api.registerTriggerBlock("mod_when_double_tap", {
   parts: [{ el: "TRIGGER_EL" }, "をダブルタップしたら"]
 });</code></pre>
         <p><code>type</code> はアプリ内で一意な識別子です。他のMODや組み込みブロックと衝突しないよう <code>"mod_&lt;あなたのMODのid&gt;_..."</code> のように名前空間を切ってください。重複していたり <code>trigger</code>/<code>action</code> が未対応の種別だと、コンソールに警告を出して登録を拒否します（戻り値は <code>false</code>）。</p>
-        <p><code>parts</code> の書式は <code>registerShapeType</code> 等と同じブロック部品の指定です。<code>{ el: "NAME" }</code>（図形選択）・<code>{ num: "NAME", def, min, max, step }</code>（数値）・<code>{ menu: "NAME", options }</code>（選択肢）・<code>{ text: "NAME", def }</code>（文字入力）・文字列そのまま（ラベル）が使えます。</p>
+        <p><code>parts</code> は、ブロックに並べる部品の指定です。<code>{ el: "NAME" }</code>（図形選択）・<code>{ num: "NAME", def, min, max, step }</code>（数値）・<code>{ menu: "NAME", options }</code>（選択肢）・<code>{ text: "NAME", def }</code>（文字入力）・文字列そのまま（ラベル）が使えます。</p>
         <table class="api-table">
           <thead><tr><th>一覧</th><th>値</th></tr></thead>
           <tbody>
@@ -525,6 +527,36 @@ api.getObjectsByEngine("threejs");</code></pre>
         <pre><code>const url = api.getAsset("my_mod", "assets/icon.png");
 img.src = url;</code></pre>
         <p>MODの実行コード内（<code>main.js</code>）では、<code>__assets["assets/icon.png"]</code> で直接参照する方が簡単です。<code>getAsset</code> は他のMODのアセットを参照したい場合や、<code>modId</code> を動的に扱いたい場合に使います。</p>
+      </section>
+
+      <section id="api-physics">
+        <h4 class="api-cat">物理演算</h4>
+        <h3>physics — 操作・読み取り・イベント</h3>
+        <p><code>api.physics</code> は、<strong>キャンバスタブ（プレビュー）で物理演算が動いている間だけ</strong>働きます。動いていないときは <code>false</code> / <code>null</code> / <code>[]</code> を返し、例外は投げません。まず <code>isRunning()</code> で確かめてください。<code>target</code> には、図形オブジェクト・図形の id・<code>"el-&lt;id&gt;"</code> のどれでも渡せます。既存のAPIは変わりません（追加のみ）。</p>
+        <pre><code>if (api.physics.isRunning()) {
+  api.physics.setVelocity(shape, 600, -300);   // px/秒（固定中の図形には効きません）
+  const b = api.physics.getBody(shape);        // { id, cls, x, y, angle, vx, vy, spin, mass, fixed, sleeping, broken, health, maxHealth, ... }
+}
+
+const off = api.physics.on("broken", e =&gt; api.toast("ti-bolt", e.id + " が壊れた"));
+// off() で購読解除。キャンバスを開き直しても購読は残ります。
+api.physics.on("collision", e =&gt; console.log(e.id, e.detail.speed), { target: shape });</code></pre>
+        <table class="api-table">
+          <thead><tr><th>種類</th><th>メソッド</th></tr></thead>
+          <tbody>
+            <tr><td>状態</td><td><code>isRunning()</code> / <code>getInfo()</code> → <code>{simTime, simSteps, debris, links, awake, bodyCount}</code> / <code>events</code>（イベント名の一覧）</td></tr>
+            <tr><td>読み取り</td><td><code>getBody(target)</code> / <code>getBodies()</code></td></tr>
+            <tr><td>動かす</td><td><code>setVelocity(t,vx,vy)</code> / <code>addVelocity(t,vx,vy)</code> / <code>applyForce(t,fx,fy)</code> / <code>applyTorque(t,n)</code> / <code>setAngularVelocity(t,度/秒)</code> / <code>setLock(t,"free"|"norot"|"h"|"v"|"pin")</code> / <code>setGravity(x,y)</code> / <code>pause()</code> / <code>resume()</code></td></tr>
+            <tr><td>固定・初期化</td><td><code>fix(t)</code> / <code>release(t)</code> / <code>reset(t)</code> / <code>makeDraggable(t)</code></td></tr>
+            <tr><td>素材・性質</td><td><code>setMaterial(t,kind)</code> / <code>setMass(t,m)</code> / <code>setDurability(t,v)</code></td></tr>
+            <tr><td>破壊・耐久力</td><td><code>damage(t,n)</code> / <code>heal(t,n)</code> / <code>repair(t)</code> / <code>crack(t)</code> / <code>shatter(t)</code> / <code>explode(t,半径,強さ)</code></td></tr>
+            <tr><td>ロープ・バネ</td><td><code>connectSpring(a,b,硬さ,長さ)</code> / <code>connectRope(a,b,長さ,たるみ)</code> / <code>unlink(t)</code> / <code>cutRope(a,b,位置%)</code></td></tr>
+            <tr><td>汎用</td><td><code>command(action, target, x, y, other)</code>（ブロックと同じ命令名。上のメソッドに無いものはこちら）</td></tr>
+            <tr><td>イベント</td><td><code>on(type, handler, {target})</code> → 解除関数</td></tr>
+          </tbody>
+        </table>
+        <p>イベント <code>type</code>: <code>collision</code>（detail: other, speed, energy）/ <code>cracked</code> / <code>chipped</code> / <code>broken</code> / <code>health</code>（detail: health, percent）/ <code>repaired</code> / <code>cut</code> / <code>grab</code> / <code>release</code>。<code>handler</code> には <code>{ type, id, cls, detail }</code> が渡されます。</p>
+        <div class="note">物理演算は巻き戻せません。ルールやMODからの操作は、プレビューを開き直すと初期状態に戻ります。固定中の図形に速度や力を与えても効きません（ブロックと同じ）。</div>
       </section>
 
       <section id="api-libraries">

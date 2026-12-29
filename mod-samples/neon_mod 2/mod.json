@@ -1,8 +1,0 @@
-{
-  "id": "neon_mod",
-  "name": "ネオンMOD",
-  "version": "1.0.0",
-  "enabled": true,
-  "description": "ネオンサインのように点滅させたり、光りながら出現/消えるコーディングブロックを追加します。",
-  "scripts": ["main.js"]
-}

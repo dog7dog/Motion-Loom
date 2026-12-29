@@ -223,7 +223,7 @@ api.registerTriggerBlock("mod_when_double_tap", {
 `trigger`/`action` が未対応の種別だと、コンソールに警告を出して登録を拒否します
 （`false` が返ります）。
 
-`parts` の書式は `registerShapeType` 等と同じ Blockly ブロックの部品指定です。
+`parts` は、Blockly ブロックに並べる部品の指定です。
 `{ el: "NAME" }`（図形選択）・`{ num: "NAME", def, min, max, step }`（数値）・
 `{ menu: "NAME", options }`（選択肢）・`{ text: "NAME", def }`（文字入力）・
 文字列そのまま（ラベル）が使えます。
@@ -481,6 +481,6 @@ api.libraries.list();
 // → [{ id, name, description, source, globalName }, ...]
 ```
 
-`load` が渡す `opts.load` にカスタム関数を指定すると、UMD以外の特殊な読み込み処理
+`load` に渡す `opts.load` にカスタム関数を指定すると、UMD以外の特殊な読み込み処理
 （グローバル変数名が動的に決まる場合など）にも対応できます。`mod.json` の
 `libraries` フィールドで宣言した内容も、内部的にはこの `declare()` と同じ扱いになります。
