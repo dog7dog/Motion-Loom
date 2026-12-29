@@ -142,6 +142,21 @@ await test('入力の値ブロック: マウスのX座標・Y座標が比較に�
   assert.equal(await mm(), 75, '右(X>500)のときは動く');
   assert.deepEqual(ve, []); await v.close();
 });
+
+await test('固定中の図形を「つかんだとき」で解除してそのまま掴める', async () => {
+  await load([rect('g', 300, 100, 80, 80, { fixed: true }), rect('floor', 0, 480, 880, 40, { fixed: true })]);
+  await build([trig('mlc_when_grabbed', { TRIGGER_EL: 'g' }, act('mlc_physics_release', { TARGET_EL: 'g' })),
+    trig('mlc_when_load', {}, act('mlc_physics_drag', { TARGET_EL: 'g' }))]);
+  await run();
+  assert.equal((await body('g')).fixed, true);
+  const b = await page.locator('.el-g').boundingBox();
+  const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+  await page.mouse.move(cx, cy); await page.mouse.down(); await page.waitForTimeout(150);
+  assert.equal((await body('g')).fixed, false, '掴んだら固定が外れる');
+  await page.mouse.move(cx + 120, cy + 20, { steps: 8 }); await page.waitForTimeout(200);
+  assert.ok((await body('g')).x > 340, '掴んだまま動く');
+  await page.mouse.up();
+});
 const fails = results.filter(r => !r.ok);
 console.log(`\n${engine}: ${results.length - fails.length}/${results.length} 合格`, errors.filter(e => e.startsWith('pageerror')).slice(0, 2));
 await browser.close();

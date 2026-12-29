@@ -104,13 +104,15 @@
 トリガー元と対象を分けて持っているので、
 **「ハンバーガーボタンを押したら別のメニューを開く」** のようなケースも作れます。
 
-### トリガー（13種）
+### トリガー（標準15種＋物理イベント10種）
 
 |種類|意味|
 |----|----|
 |`click`|クリックされたとき|
 |`dblclick`|ダブルクリックされたとき|
 |`hover`|マウスが乗っているあいだ|
+|`touch`|マウスポインターが図形に触れたとき（触れるたびに1回）|
+|`overlap`|図形Aが図形Bに触れたとき（重なった瞬間に1回）|
 |`press`|押しているあいだ|
 |`inview`|スクロールして画面に入ったとき|
 |`load`|ページが表示されたとき|
@@ -121,6 +123,9 @@
 |`scrollany`|スクロールするたびに（分岐と組み合わせて使います）|
 |**`scrollview`**|**その図形が画面を通り過ぎるのに合わせて（スクロール連動）**|
 |**`scrollprogress`**|**ページ全体のスクロールに合わせて（スクロール連動）**|
+
+> 物理イベント（壊れたとき・ひびが入ったとき・耐久力が〜%以下・ロープが切れたとき・つかんだとき ほか10種）は [物理ブロック一覧](docs/PHYSICS_BLOCKLY_REFERENCE.md)。
+> 「入力」カテゴリのブロック（マウスが押されている・〇キーが押されている・ポインターが〇の上にある・〇が△に触れている・マウス座標）は、「もし」と組み合わせて使います。
 
 ### アクション（33ブロック）
 
@@ -347,7 +352,15 @@ MODはZIPファイルをローカルからインストールして使います
 ```bash
 cd tests && npm install && npx playwright install chromium webkit firefox
 node run.mjs chromium webkit firefox   # 回帰テスト（結果は tests/results.json）
-node build-samples.mjs                 # samples/ を tests/samples-src*.mjs から再生成
+node build-samples.mjs                 # samples/ を tests/samples-src*.mjs から再生成（ONLY=id,id で一部だけ）
+node rc3-blocks.mjs chromium           # 物理ブロック（イベント・アクション・値）
+node rc3-rope.mjs chromium             # ロープ・バネ
+node rc3-save.mjs chromium             # 保存・書き出し・再生操作
+node rc3-samples.mjs chromium          # 物理サンプルが説明どおり動くか
+node rc3-touch.mjs chromium            # 「触れたとき」ブロックと当たり判定
+node rc3-input.mjs chromium            # 動き方ブロックと入力（真偽）ブロック
+node phys-lab.mjs chromium             # 物理の安定性（すり抜け・積み重ね・多数・リークなど）
+node phys-perf.mjs <アプリの場所> out.json chromium   # 物理の性能測定（engine に chrome も指定可）
 node compat.mjs chromium               # 旧形式・巨大・特殊文字などのプロジェクト互換性
 node real-browser.mjs                  # インストール済みの Google Chrome で5サイズ×13画面を確認
 APP_DIR=.. node perf.mjs out.json 5    # 性能測定（中央値・P95）
@@ -369,9 +382,10 @@ AppCore/
 ├── mod/          ... MOD API・ローダー
 └── ui/           ... ツールバー・パネル・テキストエディタ
 
-samples/    ... 同梱サンプル10種（.mlc / サムネイル / samples.js）
+samples/    ... 同梱サンプル42種（.mlc / サムネイル / samples.js / data/）
+examples/   ... 物理演算・素材の実験用 .mlc と書き出し済み HTML（7種）
 tests/      ... Playwright 回帰テスト（run.mjs）とサンプル生成（build-samples.mjs）
-docs/       ... MOD SDK ドキュメント・リリース判定（RELEASE_READINESS.md）
+docs/       ... 操作マニュアル・物理/素材/破壊のガイド・MOD SDK・リリース判定（RELEASE_READINESS.md）・既知の問題
 tools/      ... 開発用スクリプト（アセット圧縮など）
 index.html
 style.css
@@ -467,6 +481,9 @@ http://localhost:8000
 - 3D出力・マテリアル・3D編集アニメーション
 - テキストエディタからの図形・レイヤー操作コマンド
 - AI画像編集支援
+- 物理演算の状態スナップショット（開始時・衝突直後などを保存して比べる）とイベント発火の可視化
+- テキストエディタ⇔ブロックの同期状態（どちらが正か）の表示、取り込みログの重複の抑制
+- `ai-code-shape_*.js` と図形・レイヤーの紐づけ表示、未使用ファイルの整理導線
 
 ---
 
@@ -493,7 +510,7 @@ All Rights Reserved.
 > **Canvas. Interaction. WebGL. AI.**
 
 ## 素材と物理演算
-> RC3 で正式機能になりました。詳しくは [物理演算ガイド](docs/PHYSICS_GUIDE.md)・[マテリアルガイド](docs/MATERIAL_GUIDE.md)・[破壊・耐久力ガイド](docs/DESTRUCTION_GUIDE.md)・[物理ブロック一覧](docs/PHYSICS_BLOCKLY_REFERENCE.md)・[性能](docs/PHYSICS_PERFORMANCE.md)。素材 16 種（模様は自動生成）、耐久力 100→0% の段階的な破壊、ロープ・バネ、物理ブロック 58 個、サンプル 17 作品。
+> RC3 で正式機能になりました。詳しくは [物理演算ガイド](docs/PHYSICS_GUIDE.md)・[マテリアルガイド](docs/MATERIAL_GUIDE.md)・[破壊・耐久力ガイド](docs/DESTRUCTION_GUIDE.md)・[物理ブロック一覧](docs/PHYSICS_BLOCKLY_REFERENCE.md)・[性能](docs/PHYSICS_PERFORMANCE.md)。素材 16 種（模様は自動生成）、耐久力 100→0% の段階的な破壊、ロープ・バネ、物理ブロック 59 個（動き方の制限を含む）、サンプル 17 作品。
 
 
 [素材の実験](examples/material-lab.mlc) を「ファイル → 開く」で読み込み、「キャンバス」に切り替えると、5つのボールが同じ高さから落下します。もう一度試すには再生バーのリプレイを押します。

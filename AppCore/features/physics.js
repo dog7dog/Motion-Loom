@@ -384,17 +384,29 @@ function runWamPhysics(M, stage, items, paused = () => false, table = {}) {
     };
     on('pointerdown',e=>{
       moved=false;
-      if (grab || e.button!==0 || body.isStatic || paused() || entry.broken) return;
+      if (grab || e.button!==0 || paused() || entry.broken) return;
+      if (body.isStatic) {
+        // 固定中は掴めない。ただし「つかんだとき」ルールで固定を解除できるよう通知だけ送り、解除されたらそのまま掴む
+        emit(entry,'wam-grab',{});
+        const pe=e; let up=false;
+        const stop=()=>{ up=true; };
+        el.addEventListener('pointerup',stop,{once:true});
+        setTimeout(()=>{ el.removeEventListener('pointerup',stop); if (!up && !body.isStatic && !grab) begin(pe,true); },30);
+        return;
+      }
+      begin(e);
+    });
+    function begin(e,quiet){
       const p=point(e);
       const joint=M.Constraint.create({pointA:p,bodyB:body,pointB:M.Vector.sub(p,body.position),
         stiffness:.22,damping:.3});
       grab={joint,id:e.pointerId,start:p,prev:p,time:e.timeStamp,v:{x:0,y:0}};
-      el.setPointerCapture(e.pointerId);
+      try { el.setPointerCapture(e.pointerId); } catch(_) {}
       el.style.cursor='grabbing';
       M.Composite.add(engine.world,joint);
       M.Sleeping.set(body,false);
-      emit(entry,'wam-grab',{});
-    });
+      if (!quiet) emit(entry,'wam-grab',{});
+    }
     on('pointermove',e=>{
       if (!grab || grab.id!==e.pointerId || paused()) return;
       const p=point(e);

@@ -171,7 +171,14 @@ function renderCodingPreview(warnings) {
   }
 
   const countEl = document.getElementById('coding-rule-count');
-  if (countEl) countEl.textContent = (interactions || []).length + ' 件のルール';
+  if (countEl) {
+    // 「ルール」は動きの組。分岐・待つ・物理演算などを含むブロックは別の経路で動くので、
+    // ワークスペースのトリガー（帽子）ブロックの数も数える（物理だけの作品が「0件」に見えないように）
+    const ws = typeof mlcBlocklyWorkspace !== 'undefined' ? mlcBlocklyWorkspace : null;
+    const stacks = ws ? ws.getTopBlocks(false).filter(b => MLC_TRIGGER_BLOCKS[b.type]).length : 0;
+    const rules = (interactions || []).length;
+    countEl.textContent = Math.max(stacks, rules) + ' 件のルール';
+  }
 }
 
 function initCodingTab() {
