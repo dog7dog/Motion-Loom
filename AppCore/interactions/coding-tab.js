@@ -194,6 +194,29 @@ function renderCodingPreview(warnings) {
   }
 }
 
+// ブロック一覧（フライアウト）の大きさ。コンパクトだとワークスペースを広く使える
+function setupPaletteSize() {
+  const btn = document.getElementById('btn-palette-size');
+  const ws = mlcBlocklyWorkspace;
+  const fly = ws && ws.getFlyout && ws.getFlyout();
+  if (!btn || !fly) return;
+  let compact = true;
+  try { compact = localStorage.getItem('wam-palette') !== 'normal'; } catch (_) {}
+  const apply = () => {
+    fly.getFlyoutScale = () => compact ? 0.68 : ws.scale;
+    btn.querySelector('span').textContent = '一覧: ' + (compact ? 'コンパクト' : '標準');
+    if (fly.isVisible && fly.isVisible()) fly.reflow && fly.reflow();
+  };
+  btn.onclick = () => {
+    compact = !compact;
+    try { localStorage.setItem('wam-palette', compact ? 'compact' : 'normal'); } catch (_) {}
+    apply();
+    const tb = ws.getToolbox && ws.getToolbox();
+    if (tb && tb.getSelectedItem && tb.getSelectedItem()) tb.clearSelection && tb.clearSelection();
+  };
+  apply();
+}
+
 function initCodingTab() {
   const area = document.getElementById('blockly-area');
   if (!area || mlcBlocklyWorkspace) {
@@ -217,6 +240,8 @@ function initCodingTab() {
       grid: { spacing: 24, length: 3, colour: '#333', snap: true },
       renderer: 'zelos'
     });
+
+    setupPaletteSize();
 
     if (_pendingBlocklyState) {
       restoreBlocklyState(_pendingBlocklyState);
