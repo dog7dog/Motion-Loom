@@ -2808,7 +2808,7 @@ body {
   display: flex;
   min-height: 0;
 }
-#blockly-area {
+#blockly-area { position: relative;
   flex: 1;
   min-width: 0;
 }
@@ -3166,3 +3166,11 @@ input:focus-visible, textarea:focus-visible, a:focus-visible,
   #wam-material .wm-unit { flex-basis:100%; }
 }
 @media (prefers-reduced-motion: reduce) { #wam-material[open] { animation:none; } }
+
+/* コーディング: ルールが0件のときの案内 */
+#coding-empty-hint {
+  position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%);
+  max-width: 340px; text-align: center; pointer-events: none; z-index: 5;
+  color: #5f6670; font-size: 13px; line-height: 1.7;
+}
+#coding-empty-hint b { display: block; color: #2b2f36; font-size: 14px; margin-bottom: 4px; }

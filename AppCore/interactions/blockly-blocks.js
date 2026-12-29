@@ -32,7 +32,7 @@ function mlcPhysicsOptions() {
   // Keep missing targets inert instead of silently selecting the first other body on load.
   const current = this?.wamSavedId || this?.getValue?.();
   if (current && !ids.has(current)) bodies.push(['対象外・削除済み ('+String(current).slice(-4)+')',current]);
-  return bodies.length ? bodies : [['「素材と物理演算」で動きを設定してください','']];
+  return bodies.length ? bodies : [['（未設定）','']];
 }
 
 function physicsVector(y,limit,step) {

@@ -178,6 +178,19 @@ function renderCodingPreview(warnings) {
     const stacks = ws ? ws.getTopBlocks(false).filter(b => MLC_TRIGGER_BLOCKS[b.type]).length : 0;
     const rules = (interactions || []).length;
     countEl.textContent = Math.max(stacks, rules) + ' 件のルール';
+    // 何も置かれていないときだけ、ワークスペース中央に最初の一歩のヒントを出す
+    const area = document.getElementById('blockly-area');
+    if (area) {
+      let hint = document.getElementById('coding-empty-hint');
+      const empty = ws && ws.getAllBlocks(false).length === 0 && rules === 0;
+      if (empty && !hint) {
+        hint = document.createElement('div');
+        hint.id = 'coding-empty-hint';
+        hint.innerHTML = '<b>ここにブロックを置いて動きを作ります</b>左の「トリガー」から「〇をクリックしたとき」などをドラッグして置き、その下に「アクション」をつなげましょう。';
+        area.appendChild(hint);
+      }
+      if (hint) hint.style.display = empty ? '' : 'none';
+    }
   }
 }
 
