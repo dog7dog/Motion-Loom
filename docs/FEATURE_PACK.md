@@ -113,5 +113,4 @@ AppCore/features/
 - スポイトのネイティブ版は `EyeDropper API` 対応ブラウザ（Chrome/Edge等）。
   非対応時はキャンバスクリック方式に自動フォールバック
 - プレビュー再生バーは `Element.getAnimations()` に対応したブラウザが必要
-- サーバー側の追加は不要（`NotUSE/app.py` / `NotUSE/ai_api.py` には触れていません。以前のAI
-  バックエンドの名残で、現在は起動する必要がありません）
+- サーバー側の追加は不要（以前のFlask製AIバックエンドは削除済みで、サーバーは不要です）

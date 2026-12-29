@@ -489,7 +489,6 @@ examples/   ... 物理演算・素材の実験用 .mlc と書き出し済み HTM
 tests/      ... Playwright 回帰テスト（run.mjs）とサンプル生成（build-samples.mjs）
 docs/       ... 操作マニュアル・物理/素材/破壊のガイド・MOD SDK・リリース判定（RELEASE_READINESS.md）・既知の問題
 mod-samples/... サンプルMOD（neon_mod）
-NotUSE/     ... 現在使っていない旧ファイルの置き場
 index.html
 style.css
 README.md
@@ -522,8 +521,7 @@ http://localhost:8000
 
 を開いてください。
 
-> `NotUSE/app.py` / `NotUSE/ai_api.py`（Flask）は以前のAIバックエンドの名残です。
-> AI機能もブラウザだけで動くようになったので、起動する必要はありません。
+> 以前あったFlask製のAIバックエンド（`app.py` / `ai_api.py`）は削除しました。AI機能もブラウザだけで動くので、サーバーは不要です。
 
 ---
 

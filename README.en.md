@@ -488,7 +488,6 @@ examples/   ... .mlc files and exported HTML for physics and material experiment
 tests/      ... Playwright regression tests (run.mjs) and sample generation (build-samples.mjs)
 docs/       ... user manual, physics/material/destruction guides, MOD SDK, release readiness (RELEASE_READINESS.md), known issues
 mod-samples/... sample MOD (neon_mod)
-NotUSE/     ... storage for old files no longer in use
 index.html
 style.css
 README.md
@@ -521,8 +520,7 @@ http://localhost:8000
 
 in your browser.
 
-> `NotUSE/app.py` / `NotUSE/ai_api.py` (Flask) are remnants of the former AI backend.
-> AI features now run in the browser alone, so there is no need to start them.
+> The former Flask AI backend (`app.py` / `ai_api.py`) has been removed. AI features run in the browser alone, so no server is needed.
 
 ---
 
