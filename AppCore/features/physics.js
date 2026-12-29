@@ -69,10 +69,11 @@ function runWamPhysics(M, stage, items, paused = () => false, table = {}) {
     body.restitution = bounce;
     body.friction = friction;
     body.frictionAir = item.airDrag;
+    const inertiaPerMass = body.inertia/body.mass; // 回転のロックを解くときに戻す値
     if (!item.rotate) M.Body.setInertia(body,Infinity);
     if (fixed) setFixed(body,item,true);
     M.Composite.add(engine.world,body);
-    const entry = {el,body,item,health:item.durability,shardDensity,threshold:item.threshold,strength:item.strength};
+    const entry = {el,body,item,inertiaPerMass,rotate0:item.rotate,health:item.durability,shardDensity,threshold:item.threshold,strength:item.strength};
     thinnest = Math.min(thinnest, w, h);
     // 「初期状態に戻す」で戻すための元の値（ブロックで素材や質量を変えても戻せる）
     entry.massDyn = dynMass;
@@ -705,13 +706,49 @@ function runWamPhysics(M, stage, items, paused = () => false, table = {}) {
     entry.strength=base.strength; entry.threshold=base.threshold;
     body.restitution=item.bounce; body.friction=item.friction;
     applyDensityMass(entry);
+    setLock(entry,'free');
     const inner=el.querySelector('.mlc-el-inner');
     if (inner) inner.style.background=base.background;
+  }
+  // 動き方の制限（ブロック「〇の動き方を〜にする」）。
+  //   free=自由 / norot=回転しない / h=左右にだけ / v=上下にだけ / pin=その場で回るだけ
+  //   Matter には軸の制限が無いので、位置の制限は毎ステップ元の線の上へ戻して表す。
+  const locked = new Set();
+  function setLock(entry,mode) {
+    const {body,item}=entry;
+    const m=['norot','h','v','pin'].includes(mode)?mode:'free';
+    const wasLocked=locked.has(entry);
+    if (m==='free') {
+      locked.delete(entry);
+      entry.lockMode=null; entry.lockAt=null;
+      if (!wasLocked) return;
+      item.rotate=entry.rotate0;
+      if (item.rotate) whileDynamic(body,()=>M.Body.setInertia(body,entry.inertiaPerMass*body.mass));
+      return;
+    }
+    locked.add(entry);
+    entry.lockMode=m;
+    entry.lockAt={x:body.position.x,y:body.position.y};
+    if (m!=='pin') item.rotate=false;   // 左右/上下/回転しない: 回転は止める
+    else item.rotate=true;              // その場で回るだけ: 回転は自由
+    if (!item.rotate) { M.Body.setInertia(body,Infinity); M.Body.setAngularVelocity(body,0); }
+    else if (wasLocked && body.inertia===Infinity) whileDynamic(body,()=>M.Body.setInertia(body,entry.inertiaPerMass*body.mass));
+  }
+  function applyLocks() {
+    for (const e of locked) {
+      const {body,lockAt:at,lockMode:m}=e;
+      if (body.isStatic || e.broken) continue;
+      const v=body.velocity;
+      if (m==='h') { M.Body.setPosition(body,{x:body.position.x,y:at.y}); M.Body.setVelocity(body,{x:v.x,y:0}); }
+      else if (m==='v') { M.Body.setPosition(body,{x:at.x,y:body.position.y}); M.Body.setVelocity(body,{x:0,y:v.y}); }
+      else if (m==='pin') { M.Body.setPosition(body,at); M.Body.setVelocity(body,{x:0,y:0}); }
+    }
   }
   const unit01=v=>Math.max(0,Math.min(1,Number(v)/100||0));
   // ブロックから呼ぶ追加の命令（実行時に素材や物理値を変える・耐久力・力を加える等）
   const extra = {
     material:(e,kind)=>changeMaterial(e,String(kind)),
+    lock:(e,mode)=>{ setLock(e,String(mode)); M.Sleeping.set(e.body,false); },
     mass:(e,v)=>{ e.item.mass=Math.max(0,Math.min(10000,Number(v)||0)); applyDensityMass(e); },
     density:(e,v)=>{ e.item.density=Math.max(.01,unit01(v)); if (!(e.item.mass>0)) applyDensityMass(e); },
     friction:(e,v)=>{ e.item.friction=unit01(v); e.body.friction=e.item.friction; },
@@ -869,6 +906,7 @@ function runWamPhysics(M, stage, items, paused = () => false, table = {}) {
         const limit = Math.max(3, Math.min(thinnest, 40) * .5);
         const sub = travel > limit ? Math.min(MAX_SUBSTEPS, Math.ceil(travel/limit)) : 1;
         for (let k=0;k<sub;k++) M.Engine.update(engine,step/sub);
+        if (locked.size) applyLocks();
         if (anyAwake && anySleeping && simSteps%4===0) wakeLeaned(); // 毎ステップは不要（30Hzで十分）
         simTime += step; simSteps++;
         for (const piece of debris) {

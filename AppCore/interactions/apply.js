@@ -83,6 +83,7 @@ function _runGeneratedJs(js) {
       _interactionDocListeners.push([type, fn]);
       document.addEventListener(type, fn, opts);
     },
+    getElementById: id => document.getElementById(id),
     querySelector: sel => document.querySelector(sel),
     querySelectorAll: sel => document.querySelectorAll(sel)
   };

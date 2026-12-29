@@ -11,7 +11,7 @@ export async function openApp(engineName = 'chromium', opts = {}) {
   const ctx = await browser.newContext({ viewport: opts.viewport || { width: 1440, height: 900 }, acceptDownloads: true });
   const page = await ctx.newPage();
   const errors = [];
-  page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  page.on('pageerror', e => errors.push('pageerror: ' + e.message + ' ' + String(e.stack || '').split('\n').slice(1, 3).join(' | ')));
   page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   if (opts.skipWelcome !== false) await page.addInitScript(() => { try { localStorage.setItem('wamWelcomeSeen', '1'); localStorage.setItem('wamTutorialDone', '1'); } catch (e) {} });
   await page.goto(opts.url || APP_URL);

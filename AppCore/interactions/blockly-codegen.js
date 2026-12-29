@@ -35,6 +35,36 @@ const MLC_JS_RUNTIME = [
   '}',
   'function mlcScrollTop() { window.scrollTo({ top: 0, behavior: "smooth" }); }',
   'function mlcOpen(url) { if (url) window.open(url, "_blank", "noopener"); }',
+  '// 入力の状態（マウス・キー）。最初に1度だけ見張りを付ける',
+  'var mlcInput = window.__mlcInput;',
+  'if (!mlcInput) {',
+  '  mlcInput = window.__mlcInput = { down: false, keys: {}, x: 0, y: 0, cx: -1, cy: -1 };',
+  '  window.addEventListener("mousedown", function () { mlcInput.down = true; }, true);',
+  '  window.addEventListener("mouseup", function () { mlcInput.down = false; }, true);',
+  '  window.addEventListener("blur", function () { mlcInput.down = false; mlcInput.keys = {}; });',
+  '  window.addEventListener("keydown", function (e) { mlcInput.keys[String(e.key).toLowerCase()] = true; }, true);',
+  '  window.addEventListener("keyup", function (e) { mlcInput.keys[String(e.key).toLowerCase()] = false; }, true);',
+  '  window.addEventListener("mousemove", function (e) {',
+  '    mlcInput.cx = e.clientX; mlcInput.cy = e.clientY;',
+  '    var st = document.getElementById("mlc-stage");',
+  '    if (st) { var r = st.getBoundingClientRect(), k = r.width / (st.offsetWidth || r.width) || 1; mlcInput.x = Math.round((e.clientX - r.left) / k); mlcInput.y = Math.round((e.clientY - r.top) / k); }',
+  '  }, true);',
+  '}',
+  'function mlcKey(k) { return !!mlcInput.keys[k]; }',
+  'function mlcPointerOver(sel) {',
+  '  var list = document.querySelectorAll(sel);',
+  '  for (var i = 0; i < list.length; i++) { var r = list[i].getBoundingClientRect(); if (mlcInput.cx >= r.left && mlcInput.cx <= r.right && mlcInput.cy >= r.top && mlcInput.cy <= r.bottom) return true; }',
+  '  return false;',
+  '}',
+  'function mlcTouching(a, b) {',
+  '  var as = document.querySelectorAll(a), bs = document.querySelectorAll(b);',
+  '  for (var i = 0; i < as.length; i++) for (var j = 0; j < bs.length; j++) {',
+  '    if (as[i] === bs[j]) continue;',
+  '    var r = as[i].getBoundingClientRect(), q = bs[j].getBoundingClientRect();',
+  '    if (r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top) return true;',
+  '  }',
+  '  return false;',
+  '}',
   '// 物理の値を読む。対象が無い・物理の対象外なら 0 / false',
   'function wamGet(key, id) {',
   '  var i = wamInfo && wamInfo(), b = i && i.bodies && i.bodies[id];',
@@ -87,6 +117,7 @@ function registerMlcJsGenerators() {
       if (!id && !global) return '';
       const args = [spec.command, id ? 'el-' + safeCssIdent(id) : ''];
       if (block.getField('MATERIAL')) args.push(block.getFieldValue('MATERIAL'));
+      else if (block.getField('MODE')) args.push(block.getFieldValue('MODE'));
       else if (block.getField('COLOR')) args.push(Number(block.getFieldValue('X')), block.getFieldValue('COLOR'));
       else if (block.getField('X')) args.push(Number(block.getFieldValue('X')),Number(block.getFieldValue('Y')));
       if (block.getField('OTHER_EL')) {
@@ -122,6 +153,13 @@ function registerMlcJsGenerators() {
   Object.entries(MLC_PHYSICS_VALUE_BLOCKS).forEach(([type, spec]) => {
     put(type, function (block) {
       return [_wamGetCode(spec.key)(block), gen.ORDER_FUNCTION_CALL ?? gen.ORDER_ATOMIC ?? 0];
+    });
+  });
+
+  // 入力ブロック（マウス・キー・位置）
+  Object.entries(MLC_INPUT_BLOCKS).forEach(([type, spec]) => {
+    put(type, function (block) {
+      return [spec.toCode(block), gen.ORDER_FUNCTION_CALL ?? gen.ORDER_ATOMIC ?? 0];
     });
   });
 
@@ -212,7 +250,7 @@ function _mlcIndent(code, pad) {
 const MLC_TRIGGER_DOM_EVENT = {
   collision: 'wam-collision', broken: 'wam-broken', chipped: 'wam-chipped', cracked: 'wam-cracked', repaired: 'wam-repaired',
   healthbelow: 'wam-health', ropecut: 'wam-cut', collidepair: 'wam-collision', grabbed: 'wam-grab', released: 'wam-release',
-  click: 'click', dblclick: 'dblclick', hover: 'mouseenter', press: 'mousedown'
+  click: 'click', dblclick: 'dblclick', hover: 'mouseenter', press: 'mousedown', touch: 'pointerenter'
 };
 
 // トリガーの種類ごとに、処理をどう起動するかを組み立てる
@@ -327,6 +365,31 @@ function _mlcWrapTrigger(spec, top, body) {
       + _mlcIndent(body, '    ')
       + '  }, { threshold: 0.3 });\n'
       + '  io.observe(el);\n'
+      + '})();\n';
+  }
+
+  // 図形Aが図形Bに触れたとき（重なった瞬間に1回。離れて、また重なればもう1回）
+  if (spec.trigger === 'overlap') {
+    const other = top.getFieldValue('OTHER_EL');
+    if (!other || other === triggerEl) return '';
+    return '(function () {\n'
+      + '  var A = ' + selJson + ', B = ' + JSON.stringify(interactionTargetSelector(other)) + ', was = false, busy = false;\n'
+      + '  function check() {\n'
+      + '    if (!document.hidden) {\n'
+      + '      var as = document.querySelectorAll(A), bs = document.querySelectorAll(B), now = false;\n'
+      + '      for (var i = 0; i < as.length && !now; i++) for (var j = 0; j < bs.length; j++) { var r = as[i].getBoundingClientRect(), q = bs[j].getBoundingClientRect(); if (as[i] !== bs[j] && r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top) { now = true; break; } }\n'
+      + '      if (now && !was && !busy) {\n'
+      + '        busy = true;\n'
+      + '        (async function () {\n'
+      + '          try {\n'
+      + _mlcIndent(body, '            ')
+      + '          } catch (err) { console.warn(err); } finally { busy = false; }\n'
+      + '        })();\n'
+      + '      }\n'
+      + '      was = now;\n'
+      + '    }\n'
+      + '  }\n'
+      + '  setInterval(check, 33);\n'
       + '})();\n';
   }
 

@@ -279,9 +279,60 @@ function getBounds(s) {
 }
 
 
+// クリックの当たり判定。図形の実際の形に合わせる（以前は全図形を囲む四角形＋6pxだったため、
+// 円や三角形の角の外側・回転した図形の外側でも選ばれてしまっていた）。
+const HIT_PAD = 4; // 触りやすさのための余白(px)
+function _distToSegment(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+  const t = len2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0;
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+function _pointInPolygon(px, py, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const a = pts[i], b = pts[j];
+    if ((a.y > py) !== (b.y > py) && px < (b.x - a.x) * (py - a.y) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
 function hitTest(s, x, y) {
-  const b = getBounds(s);
-  return x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6;
+  const rad = (s.rot || 0) * Math.PI / 180;
+  // 図形の中心を原点にして、回転を打ち消した位置
+  const local = (cx, cy) => {
+    const c = Math.cos(-rad), sn = Math.sin(-rad), dx = x - cx, dy = y - cy;
+    return { x: dx * c - dy * sn, y: dx * sn + dy * c };
+  };
+  switch (s.type) {
+    case 'rect':
+    case 'text':
+    case 'image': {
+      const p = local(s.x + s.w / 2, s.y + s.h / 2);
+      return Math.abs(p.x) <= s.w / 2 + HIT_PAD && Math.abs(p.y) <= s.h / 2 + HIT_PAD;
+    }
+    case 'circle': {
+      const p = local(s.cx, s.cy), rx = s.rx + HIT_PAD, ry = s.ry + HIT_PAD;
+      return (p.x * p.x) / (rx * rx) + (p.y * p.y) / (ry * ry) <= 1;
+    }
+    case 'triangle':
+    case 'polygon': {
+      const n = s.type === 'triangle' ? 3 : (s.sides || 6);
+      const sx = s.scaleX || 1, sy = s.scaleY || 1;
+      const a0 = s.type === 'triangle' ? ((s.rot || 0) - 90) * Math.PI / 180 : rad;
+      const pts = [];
+      for (let i = 0; i < n; i++) {
+        const a = a0 + i * 2 * Math.PI / n;
+        pts.push({ x: s.cx + s.r * Math.cos(a) * sx, y: s.cy + s.r * Math.sin(a) * sy });
+      }
+      if (_pointInPolygon(x, y, pts)) return true;
+      return pts.some((p, i) => _distToSegment(x, y, p.x, p.y, pts[(i + 1) % n].x, pts[(i + 1) % n].y) <= HIT_PAD);
+    }
+    case 'line':
+      return _distToSegment(x, y, s.x1, s.y1, s.x2, s.y2) <= Math.max(6, (s.sw || 2) / 2 + HIT_PAD);
+    default: {
+      const b = getBounds(s);
+      return x >= b.x - HIT_PAD && x <= b.x + b.w + HIT_PAD && y >= b.y - HIT_PAD && y <= b.y + b.h + HIT_PAD;
+    }
+  }
 }
 
 function normalizeRect(x1, y1, x2, y2) {

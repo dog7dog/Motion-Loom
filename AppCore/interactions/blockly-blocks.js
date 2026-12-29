@@ -96,6 +96,9 @@ const MLC_FLOW_BLOCKS = {
     tooltip:'回転する設定の物体だけに効きます。'},
   mlc_physics_spin: {group:'physics',command:'spin',parts:[{physics:'TARGET_EL'},'の角速度を',{num:'X',def:180,min:-3600,max:3600,step:5},'度/秒にする'],
     tooltip:'＋で右回り。回転しない設定の物体には効きません。'},
+  mlc_physics_lock: {group:'physics',command:'lock',parts:[{physics:'TARGET_EL'},'の動き方を',
+    {menu:'MODE',options:[['自由','free'],['回転しない','norot'],['左右にだけ動く（回転しない）','h'],['上下にだけ動く（回転しない）','v'],['その場で回るだけ','pin']]},'にする'],
+    tooltip:'自由=ふつうに動く／回転しない=位置は自由で傾かない／左右・上下=レールの上だけを動く／その場で回るだけ=位置は動かず回転だけする。「初期状態に戻す」で自由に戻ります。'},
   mlc_physics_pause: {group:'physics',command:'pausePhysics',parts:['物理演算を一時停止する'],
     tooltip:'物体の動きが止まります。「再開する」までそのままです。'},
   mlc_physics_resume: {group:'physics',command:'resumePhysics',parts:['物理演算を再開する']},
@@ -148,6 +151,37 @@ const MLC_VALUE_BLOCKS = {
     toCode: () => 'window.innerHeight'
   }
 };
+
+// ── 入力（マウス・キー・位置）を調べる「はい/いいえ」「数」ブロック ─────────────
+// 「もし」「かつ/または」「ではない」「比較」とそのまま組み合わせられる。読むのはその時点の状態。
+const MLC_KEY_OPTIONS = [['Enter', 'enter'], ['スペース', ' '], ['↑', 'arrowup'], ['↓', 'arrowdown'], ['←', 'arrowleft'], ['→', 'arrowright'],
+  ['Shift', 'shift'], ['Ctrl', 'control'], ['Esc', 'escape'], ...'abcdefghijklmnopqrstuvwxyz'.split('').map(c => [c.toUpperCase(), c]),
+  ...'0123456789'.split('').map(c => [c, c])];
+const MLC_INPUT_BLOCKS = {
+  mlc_in_mouse_down: { bool: true, parts: ['マウスのボタンが押されている'], tooltip: 'マウスのボタンを押している間は「はい」。',
+    toCode: () => 'mlcInput.down' },
+  mlc_in_key_down: { bool: true, parts: [{ menu: 'KEY', options: MLC_KEY_OPTIONS }, 'キーが押されている'], tooltip: 'そのキーを押している間は「はい」。',
+    toCode: b => 'mlcKey(' + JSON.stringify(b.getFieldValue('KEY')) + ')' },
+  mlc_in_pointer_over: { bool: true, parts: ['マウスポインターが', { el: 'TARGET_EL' }, 'の上にある'], tooltip: 'ポインターが図形に重なっている間は「はい」。',
+    toCode: b => 'mlcPointerOver(' + JSON.stringify(interactionTargetSelector(b.getFieldValue('TARGET_EL'))) + ')' },
+  mlc_in_touching: { bool: true, parts: [{ el: 'TARGET_EL' }, 'が', { el: 'OTHER_EL' }, 'に触れている'], tooltip: '2つの図形が重なっている間は「はい」（図形を囲む四角形で判定）。',
+    toCode: b => 'mlcTouching(' + JSON.stringify(interactionTargetSelector(b.getFieldValue('TARGET_EL'))) + ', ' + JSON.stringify(interactionTargetSelector(b.getFieldValue('OTHER_EL'))) + ')' },
+  mlc_in_mouse_x: { parts: ['マウスのX座標'], tooltip: 'キャンバス（ページ）の左端からの位置(px)。', toCode: () => 'mlcInput.x' },
+  mlc_in_mouse_y: { parts: ['マウスのY座標'], tooltip: 'キャンバス（ページ）の上端からの位置(px)。', toCode: () => 'mlcInput.y' }
+};
+function defineMlcInputBlocks() {
+  if (typeof Blockly === 'undefined') return;
+  Object.entries(MLC_INPUT_BLOCKS).forEach(([type, spec]) => {
+    Blockly.Blocks[type] = {
+      init: function () {
+        _mlcAppendParts(this, this.appendDummyInput(), spec.parts);
+        this.setOutput(true, spec.bool ? 'Boolean' : 'Number');
+        this.setColour(MLC_VALUE_COLOUR);
+        this.setTooltip(spec.tooltip || '');
+      }
+    };
+  });
+}
 
 // ── RC3: 物理の値を読むブロック ─────────────────────────────
 // 分岐・比較・変数・計算とそのまま組み合わせられる。読むのはその時点の値。
@@ -290,6 +324,16 @@ const MLC_TRIGGER_BLOCKS = {
   mlc_when_hover: {
     trigger: 'hover', toggleMode: 'hold',
     parts: [{ el: 'TRIGGER_EL' }, 'にマウスを乗せている間']
+  },
+  mlc_when_touch: {
+    trigger: 'touch', toggleMode: 'once', imperative: true,
+    parts: ['マウスポインターが', { el: 'TRIGGER_EL' }, 'に触れたとき'],
+    tooltip: 'ポインターが図形に入った瞬間に1回動きます（触れるたびに動きます）。タッチ画面では指が触れたときです。'
+  },
+  mlc_when_overlap: {
+    trigger: 'overlap', toggleMode: 'once', imperative: true,
+    parts: [{ el: 'TRIGGER_EL' }, 'が', { el: 'OTHER_EL' }, 'に触れたとき'],
+    tooltip: '2つの図形が重なった瞬間に1回動きます（離れてからもう一度重なると、また動きます）。判定は図形を囲む四角形で行うので、回転した図形では少し広めです。物理演算の衝突は「物理イベント」の「衝突したとき」を使います。'
   },
   mlc_when_inview: {
     trigger: 'inview', toggleMode: 'toggle',
@@ -721,6 +765,7 @@ function defineMlcBlocks() {
   defineMlcFlowBlocks();
   defineMlcValueBlocks();
   defineMlcPhysicsValueBlocks();
+  defineMlcInputBlocks();
 
   Object.entries(MLC_TRIGGER_BLOCKS).forEach(([type, spec]) => _mlcDefineTriggerBlock(type, spec));
   Object.entries(MLC_ACTION_BLOCKS).forEach(([type, spec]) => _mlcDefineActionBlock(type, spec));
@@ -868,7 +913,7 @@ function defineMlcFlowBlocks() {
 
 const MLC_PHYSICS_TOOLBOX = {
   motion: ['mlc_physics_drag','mlc_physics_gravity','mlc_physics_velocity','mlc_physics_kick','mlc_physics_force','mlc_physics_torque',
-    'mlc_physics_spin','mlc_physics_explode','mlc_physics_fix','mlc_physics_release','mlc_physics_reset','mlc_physics_pause','mlc_physics_resume'],
+    'mlc_physics_spin','mlc_physics_lock','mlc_physics_explode','mlc_physics_fix','mlc_physics_release','mlc_physics_reset','mlc_physics_pause','mlc_physics_resume'],
   events: ['mlc_when_collision','mlc_when_collide_pair','mlc_when_broken','mlc_when_chipped','mlc_when_cracked','mlc_when_repaired',
     'mlc_when_health_below','mlc_when_rope_cut','mlc_when_grabbed','mlc_when_released'],
   material: ['mlc_physics_material','mlc_physics_mass','mlc_physics_density','mlc_physics_friction','mlc_physics_bounce'],
@@ -899,6 +944,7 @@ function mlcToolboxJson() {
       { kind: 'category', name: '破壊・耐久力', colour: '0', contents: b(MLC_PHYSICS_TOOLBOX.destruction) },
       { kind: 'category', name: 'ロープ・バネ', colour: '35', contents: b(MLC_PHYSICS_TOOLBOX.links) },
       { kind: 'category', name: '物理情報', colour: String(MLC_VALUE_COLOUR), contents: b(MLC_PHYSICS_TOOLBOX.info) },
+      { kind: 'category', name: '入力', colour: String(MLC_VALUE_COLOUR), contents: b(Object.keys(MLC_INPUT_BLOCKS)) },
       { kind: 'category', name: '時間', colour: String(MLC_FLOW_COLOUR.time), contents: blocksIn(MLC_FLOW_BLOCKS, s => s.group === 'time') },
       { kind: 'category', name: 'ページ', colour: String(MLC_FLOW_COLOUR.page),
         contents: blocksIn(MLC_FLOW_BLOCKS, s => s.group === 'page').concat(blocksIn(MLC_VALUE_BLOCKS)) },
@@ -983,7 +1029,7 @@ function findScrubWithControlFlow(ws) {
 // 含まれているか。含まれていれば、そのスタックはCSSだけでは表現できないので
 // 命令的なJS（blockly-codegen.js）で駆動する。
 function mlcStackIsImperative(top) {
-  if (top.type === 'mlc_when_collision' || MLC_TRIGGER_BLOCKS[top.type]?.physics) return true;
+  if (top.type === 'mlc_when_collision' || MLC_TRIGGER_BLOCKS[top.type]?.physics || MLC_TRIGGER_BLOCKS[top.type]?.imperative) return true;
   let b = top.getNextBlock();
   while (b) {
     if (!MLC_ACTION_BLOCKS[b.type]) return true;
