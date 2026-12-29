@@ -359,6 +359,7 @@ node rc3-save.mjs chromium             # 保存・書き出し・再生操作
 node rc3-samples.mjs chromium          # 物理サンプルが説明どおり動くか
 node rc3-touch.mjs chromium            # 「触れたとき」ブロックと当たり判定
 node rc3-input.mjs chromium            # 動き方ブロックと入力（真偽）ブロック
+node mod-physics-api.mjs chromium       # MOD API: api.physics（操作・読み取り・イベント）
 node phys-lab.mjs chromium             # 物理の安定性（すり抜け・積み重ね・多数・リークなど）
 node phys-perf.mjs <アプリの場所> out.json chromium   # 物理の性能測定（engine に chrome も指定可）
 node compat.mjs chromium               # 旧形式・巨大・特殊文字などのプロジェクト互換性

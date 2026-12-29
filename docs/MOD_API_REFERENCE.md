@@ -371,6 +371,42 @@ api.registerThreeRenderer({
 
 ---
 
+## physics — 物理演算の操作・読み取り・イベント
+
+`api.physics`（= `window.AnimationApp.physics`）は、**キャンバスタブ（プレビュー）で物理演算が動いている間だけ**働きます。
+動いていないときは `false` / `null` / `[]` を返し、例外は投げません。まず `isRunning()` で確かめてください。
+`target` には、図形オブジェクト・図形の id・`"el-<id>"` のどれでも渡せます。既存の API は変わりません（追加のみ）。
+
+```js
+if (api.physics.isRunning()) {
+  api.physics.setVelocity(shape, 600, -300);   // px/秒（固定中の図形には効きません）
+  const b = api.physics.getBody(shape);        // { id, cls, x, y, angle, vx, vy, spin, mass, fixed, sleeping, broken, health, maxHealth, … }
+}
+
+const off = api.physics.on('broken', e => api.toast('ti-bolt', e.id + ' が壊れた'));
+// off() で購読解除。キャンバスを開き直しても購読は残ります。
+api.physics.on('collision', e => console.log(e.id, e.detail.speed), { target: shape });
+```
+
+| 種類 | メソッド |
+|---|---|
+| 状態 | `isRunning()` / `getInfo()` → `{simTime, simSteps, debris, links, awake, bodyCount}` / `events`（イベント名の一覧） |
+| 読み取り | `getBody(target)` / `getBodies()` |
+| 動かす | `setVelocity(t,vx,vy)` / `addVelocity(t,vx,vy)` / `applyForce(t,fx,fy)` / `applyTorque(t,n)` / `setAngularVelocity(t,deg/秒)` / `setLock(t,'free'｜'norot'｜'h'｜'v'｜'pin')` / `setGravity(x,y)` / `pause()` / `resume()` |
+| 固定・初期化 | `fix(t)` / `release(t)` / `reset(t)` / `makeDraggable(t)` |
+| 素材・性質 | `setMaterial(t,kind)` / `setMass(t,m)` / `setDurability(t,v)` |
+| 破壊・耐久力 | `damage(t,n)` / `heal(t,n)` / `repair(t)` / `crack(t)` / `shatter(t)` / `explode(t,半径,強さ)` |
+| ロープ・バネ | `connectSpring(a,b,硬さ,長さ)` / `connectRope(a,b,長さ,たるみ)` / `unlink(t)` / `cutRope(a,b,位置%)` |
+| 汎用 | `command(action, target, x, y, other)`（ブロックと同じ命令名。上のメソッドに無いものはこちら） |
+| イベント | `on(type, handler, {target})` → 解除関数 |
+
+イベント `type`: `collision`（detail: other, speed, energy）/ `cracked` / `chipped` / `broken` / `health`（detail: health, percent）/ `repaired` / `cut` / `grab` / `release`。
+`handler` には `{ type, id, cls, detail }` が渡されます。
+
+注意: 物理演算は巻き戻せません。ルールやMODからの操作は、プレビューを開き直すと初期状態に戻ります。
+
+---
+
 ## ユーティリティ
 
 ```js
