@@ -426,6 +426,8 @@ MODはZIPファイルをローカルからインストールして使います
 - **physics.\*** — 物理演算の操作・読み取り・イベント購読（`setVelocity()` / `getBody()` / `on('broken', …)` など。詳しくは docs/MOD_API_REFERENCE.md）
 - **on() / off() / once()** — 作品・図形・選択・プレビュー・書き出し・MOD切り替えのイベントを購読
 - **data.\*** — MOD専用データを `.mlc` に保存・復元（バージョン移行つき）
+- **blocks.\*** — 独自のカテゴリ・ブロック（動作・値・条件・イベント）とJS生成を追加
+- **log.\*** / `mod.json` の `permissions` `dependencies` `apiVersion` — MOD専用ログ、権限の宣言、依存MOD、APIバージョン
 - **scene.\*** — 図形・レイヤーの検索・一括操作・複製・グループ化と、まとめて1回のUndo（`transaction`）
 - libraries.load() / libraries.declare() / libraries.get() / libraries.has() / libraries.list()（外部ライブラリの登録・利用）
 
@@ -465,6 +467,8 @@ node rc3-touch.mjs chromium            # 「触れたとき」ブロックと当
 node rc3-input.mjs chromium            # 動き方ブロックと入力（真偽）ブロック
 node mod-physics-api.mjs chromium       # MOD API: api.physics（操作・読み取り・イベント）
 node mod-lifecycle.mjs chromium         # MOD API: イベント購読・MOD専用データ・図形一括操作
+node mod-blocks.mjs chromium            # MOD API: 独自ブロック・JS生成・未導入でも保持
+node mod-guard.mjs chromium             # MOD: 権限・名前空間・エラー隔離・ログ・依存関係
 node phys-lab.mjs chromium             # 物理の安定性（すり抜け・積み重ね・多数・リークなど）
 node phys-perf.mjs <アプリの場所> out.json chromium   # 物理の性能測定（engine に chrome も指定可）
 node compat.mjs chromium               # 旧形式・巨大・特殊文字などのプロジェクト互換性

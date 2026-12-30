@@ -40,6 +40,11 @@ MOD ID はアルファベット・数字・アンダースコアのみ使えま�
 | `description` | MOD一覧に表示される説明文 |
 | `scripts` | 読み込む JS ファイルのリスト（実行順。省略時は `main.js`） |
 | `styles` | 読み込む CSS ファイルのリスト（省略可） |
+| `apiVersion` | （省略可）必要な MOD API のバージョン範囲（例: `">=1.2"`） |
+| `permissions` | （省略可）使う操作の宣言（例: `["ui", "shapes.read"]`）。書いたMODだけ、宣言のない操作が止まる |
+| `dependencies` | （省略可）依存するMODのidとバージョン範囲（例: `{ "base_mod": "^1.0" }`） |
+
+詳しくは [MOD_API_REFERENCE.md](./MOD_API_REFERENCE.md) の「MODの権限・名前空間・エラー隔離・ログ・依存関係」を参照してください。権限は宣言と入口での確認であり、悪意あるコードを閉じ込めるサンドボックスではありません。
 
 ファイル名は `mod.json` / `manifest.json` のどちらでも認識されます。
 `level` / `enabled` フィールドは受け付けはしますが、現在は読まれません

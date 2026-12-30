@@ -88,7 +88,7 @@ function mlcWorkspaceForCodegen() {
     try {
       defineMlcBlocks();
       const ws = new Blockly.Workspace();
-      Blockly.serialization.workspaces.load(_pendingBlocklyState, ws);
+      Blockly.serialization.workspaces.load(typeof mlcModBlocksPrepareState === 'function' ? mlcModBlocksPrepareState(_pendingBlocklyState) : _pendingBlocklyState, ws);
       _headlessWs = ws;
       _headlessFor = _pendingBlocklyState;
     } catch (e) {
@@ -125,7 +125,8 @@ function regenerateInteractionsFromBlockly(opts) {
     .concat(typeof findInteractionConflicts === 'function' ? findInteractionConflicts() : [])
     .concat(typeof findMissingInteractionTargets === 'function' ? findMissingInteractionTargets() : [])
     .concat(typeof findScrollValueMisuse === 'function' ? findScrollValueMisuse(ws) : [])
-    .concat(typeof findScrubWithControlFlow === 'function' ? findScrubWithControlFlow(ws) : []);
+    .concat(typeof findScrubWithControlFlow === 'function' ? findScrubWithControlFlow(ws) : [])
+    .concat(typeof findModBlockProblems === 'function' ? findModBlockProblems(ws) : []);
   renderCodingPreview(warnings);
 
   if (typeof isInteractionPreviewActive === 'function' && isInteractionPreviewActive()) {
@@ -304,7 +305,7 @@ function restoreBlocklyState(state, opts) {
     return;
   }
   try {
-    Blockly.serialization.workspaces.load(state, mlcBlocklyWorkspace);
+    Blockly.serialization.workspaces.load(typeof mlcModBlocksPrepareState === 'function' ? mlcModBlocksPrepareState(state) : state, mlcBlocklyWorkspace);
     regenerateInteractionsFromBlockly();
   } catch (e) {
     console.warn('Blocklyワークスペースの復元に失敗しました', e);

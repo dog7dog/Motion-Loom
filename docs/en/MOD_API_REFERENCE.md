@@ -508,6 +508,114 @@ s.transaction(() => {                           // one Undo step; if an exceptio
 
 ---
 
+## blocks — Custom categories, blocks, and JS generation
+
+`api.blocks` is the entry point for a MOD to add **its own blocks, together with their JavaScript generation**, to the Coding tab.
+The existing `registerTriggerBlock` / `registerActionBlock` (combinations of existing motions) keep working as before.
+
+```js
+api.blocks.registerCategory("mymod_cat", { name: "My MOD", colour: 160 });   // Toolbox category (colour is a hue, 0–360)
+
+// Action block (statement)
+api.blocks.register("mod_mymod_log", {
+  kind: "action", category: "mymod_cat",
+  parts: ["log", { text: "MSG", def: "hi" }, { checkbox: "LOUD", def: true }, "loudly"],
+  runtime: "function myLog(m, loud) { console.log(loud ? String(m).toUpperCase() : m); }",
+  code: c => `myLog(${c.json(c.field("MSG"))}, ${c.checked("LOUD")});`
+});
+// Value block (number, string, boolean) and condition block (a value block whose output is Boolean)
+api.blocks.register("mod_mymod_double", { kind: "value", category: "mymod_cat", output: "Number",
+  parts: ["double", { value: "V", check: "Number" }], code: c => `${c.value("V", 0)} * 2` });
+api.blocks.register("mod_mymod_big", { kind: "condition", category: "mymod_cat",
+  parts: [{ value: "V", check: "Number" }, "is greater than 10"], code: c => `${c.value("V", 0)} > 10` });
+// Event block (hat block; listed in the Triggers category)
+api.blocks.register("mod_mymod_when", { kind: "event", parts: ["when the app is ready"],
+  wrap: c => `(async function () {\n${c.body}})();` });
+```
+
+| spec field | Description |
+|---|---|
+| `kind` | `action` (statement) / `value` / `condition` (boolean) / `event` (hat) |
+| `parts` | The block's appearance. Strings, `{ text }`, `{ num }`, `{ menu }`, `{ el }` (shape picker), plus `{ value: "name", check }` (a socket for a value), `{ statement: "name" }` (a slot that holds statements), and `{ checkbox: "name", def }` |
+| `category` | An id registered with `registerCategory`. If omitted, the block goes under "MOD: <MOD name>". `event` blocks always go under "Triggers" |
+| `output` | The type of a `value` block: `"Number"` / `"String"` / `"Boolean"` or `null` (anything). Custom type names (e.g. `"mod_a:Vector"`) are also allowed |
+| `code(c)` | Returns a JS string. For `action` it is a statement; for `value`/`condition` it is an expression (`await` is not available) |
+| `wrap(c)` | For `event`. Wraps `c.body` (the JS of the blocks attached below) and returns code that waits for the event |
+| `runtime` | Helper functions etc. used by the generated code. Bundled only into works that use that MOD's blocks |
+| `colour` / `tooltip` | Hue / tooltip |
+
+The `c` passed to `code` / `wrap`: `c.field(name)` / `c.number(name)` / `c.checked(name)` / `c.value(name, default)` / `c.statements(name)` /
+`c.selector(shapeFieldName)` (the CSS selector of that shape) / `c.json(value)` / `c.block`.
+
+**Guarantees**
+- **Blocks also work in exported HTML.** The export does not include the app's `AnimationApp`, so generated code cannot rely on it. Pass any functions you need as a string in `runtime`.
+- Generated code is **syntax-checked** before export. If it is broken, only that block is stopped (an expression falls back to its default) and a warning appears in the Coding tab. The same applies if `code()` throws.
+- The body of an action block is wrapped in `try/catch`, so if it fails at run time, other blocks keep running (the error goes to the console).
+- **Blocks are not discarded when the project is opened where the MOD is not installed.** They are kept with a "MOD not installed" marker, their contents survive re-saving, and they are restored when you install the MOD again (a warning is also shown).
+- A MOD block that is not connected to any event does not run.
+
+**Cooperation between MODs**: If you use the **same type name** for a value block's `output` and a socket's `check`, blocks from different MODs can be connected (different types will not connect).
+`api.blocks.list({ modId, kind, category })` / `get(type)` / `listCategories()` / `onRegister(fn)` let you inspect other MODs' blocks and wait for their registration.
+Give `type` a name that is unique (`mod_<MOD name>_…` is recommended). If it collides with an existing block or another MOD's block, it is not registered.
+
+---
+
+## MOD permissions, namespaces, error isolation, logs, and dependencies
+
+> **Important caveat**: A MOD is JavaScript that the user installs, and in the browser it runs with the same privileges as the app itself. The "permissions" here are
+> a mechanism that stops calls at the MOD API entry point. Their purpose is to make a MOD **declare what it intends to do, show that to the user before installation, and stop it when it
+> accidentally or unexpectedly performs an operation it did not declare**. **It is not a secure isolation (sandbox) for confining malicious code**
+> (it cannot stop a MOD from touching `window` or `document` directly). Install only MODs you trust.
+
+You can write the following fields in `mod.json` (all optional; existing MODs that omit them keep working as before).
+
+```json
+{
+  "id": "my_mod", "name": "My MOD", "version": "1.2.0",
+  "apiVersion": ">=1.2",
+  "permissions": ["ui", "shapes.read", "blocks", "data"],
+  "dependencies": { "base_mod": "^1.0" }
+}
+```
+
+| Field | Description |
+|---|---|
+| `apiVersion` | The range of MOD API versions required (`api.apiVersion`, currently `1.2.0`). A MOD that does not satisfy it cannot be installed, and at startup it is stopped with a reason. Ranges can be `*`, `1.2`, `^1.0`, `~1.2`, `>=1.0 <2`, etc. |
+| `permissions` | A declaration of the operations the MOD uses. **Only for MODs that write it**, operations that are not declared are stopped (`ModPermissionError`) and id namespaces are also checked. MODs that omit it keep full access as before (no checks) |
+| `dependencies` | The ids and version ranges of the MODs it depends on (`{ "base_mod": "^1.0" }` or `["base_mod"]`). A MOD whose dependency is missing or does not match cannot be installed, and at startup dependencies are run first. When you uninstall a MOD that others depend on, the dependent MODs are listed |
+
+**Permissions**
+
+| Permission | Operations it allows |
+|---|---|
+| `ui` | `registerUI` / `registerFileMenuItem` / `registerTool` / `registerBrush` / `getUIArea` |
+| `shapes.read` | `getSelected` / `getLayers` / `getObjectsBy*` / `isLayer*` / `getSceneSnapshot` / `scene.find・get・getSelection・getGroupMembers` |
+| `shapes.write` | `addShape` / `addObject` / `updateObject` / `removeObject` / `setSelectedPatch` / `createLayer` / `registerShapeType` / `registerThreeRenderer` / the mutating `scene` methods |
+| `blocks` | `registerTriggerBlock` / `registerActionBlock` / `blocks.*` |
+| `physics` | `physics.*` |
+| `data` | `data.*` (the MOD's own data) |
+| `data.others` | Read and write other MODs' data |
+| `events` | `on` / `off` / `once` / `physics.on` |
+| `network` | `libraries.load` / `declare` / `get` |
+
+`registerMod` / `toast` / `setStatus` / `redraw` / `getBounds` / `getCenter` / `getAsset` / `log` / `getModInfo` can be used without any permission.
+
+**Namespaces** (only for MODs that write `permissions`): The ids passed to `registerTool` / `registerBrush` / `registerUI` / `registerFileMenuItem` / `registerShapeType` / `registerTriggerBlock` / `registerActionBlock` /
+`blocks.register` / `blocks.registerCategory` must start with the MOD name (`my_mod_xxx` or `mod_my_mod_xxx`; `.` `:` `-` separators are also accepted). Otherwise `ModNamespaceError` is thrown.
+`data` calls that target a MOD name other than your own are stopped (unless you have `data.others`).
+
+**Error isolation and shutdown** (applies to all ZIP MODs): If a callback a MOD passed in (tools, brushes, shape rendering, UI, a block's `code`, handlers for `api.on` / `physics.on`, or a `data` migration) throws,
+it does not spread to the app and is recorded in that MOD's log. **If this happens 5 times within 10 seconds, the MOD is stopped** (its subscriptions are removed and its callbacks no longer run).
+The MOD list shows "Stopped due to errors" with the reason, and reloading brings it back.
+
+**Logs**: `api.log.info / warn / error / debug(...)` is kept in that MOD's own log (the most recent 200 entries) and also printed to the console.
+You can view and copy it with the "Log" button in the MOD list. You can also read it with `api.getModLogs(modId)` / `api.getModInfo(modId)` (permissions, stopped state, error count).
+
+**The MOD's own handle**: Only **while your `main.js` is running**, `window.AnimationApp` is a handle dedicated to that MOD (it adds `api.modId` and `api.log`).
+Keep it at the top of `main.js` with `const api = window.AnimationApp;` (if you look up `window.AnimationApp` later, asynchronously, you get the real object, which bypasses the handle).
+
+---
+
 ## Utilities
 
 ```js

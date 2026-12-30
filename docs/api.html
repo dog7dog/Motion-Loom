@@ -49,6 +49,8 @@
         <a class="sub" href="#api-util">ユーティリティ</a>
         <a class="sub" href="#api-getObjectsBy">getObjectsBy 系</a>
         <a class="sub" href="#api-getAsset">getAsset</a>
+        <a class="sub" href="#api-blocks">blocks（独自ブロック）</a>
+        <a class="sub" href="#api-guard">権限・名前空間・ログ・依存</a>
         <a class="sub" href="#api-events">on / off / once（イベント）</a>
         <a class="sub" href="#api-data">data（MODデータ）</a>
         <a class="sub" href="#api-scene">scene（一括操作）</a>
@@ -115,6 +117,9 @@
             <tr><td><code>description</code></td><td>string</td><td>MOD一覧に表示される説明文</td></tr>
             <tr><td><code>scripts</code></td><td>string[]</td><td>読み込むJSファイルのリスト（配列の順番どおりに実行される。省略時は <code>main.js</code>）</td></tr>
             <tr><td><code>styles</code></td><td>string[]</td><td>読み込むCSSファイルのリスト（省略可）</td></tr>
+            <tr><td><code>apiVersion</code></td><td>string</td><td>（省略可）必要な MOD API のバージョン範囲（例: <code>&gt;=1.2</code>）。詳細は <a href="#api-guard">権限・名前空間・ログ・依存</a></td></tr>
+            <tr><td><code>permissions</code></td><td>string[]</td><td>（省略可）使う操作の宣言。書いたMODだけ、宣言のない操作が止まる（サンドボックスではない）。詳細は <a href="#api-guard">こちら</a></td></tr>
+            <tr><td><code>dependencies</code></td><td>object / string[]</td><td>（省略可）依存するMODのidとバージョン範囲（例: <code>{ "base_mod": "^1.0" }</code>）。詳細は <a href="#api-guard">こちら</a></td></tr>
           </tbody>
         </table>
 
@@ -202,6 +207,8 @@
           <a href="#api-util">toast / setStatus</a>
           <a href="#api-getObjectsBy">getObjectsBy*</a>
           <a href="#api-getAsset">getAsset</a>
+          <a href="#api-blocks">blocks</a>
+          <a href="#api-guard">権限・依存</a>
           <a href="#api-events">on / off / once</a>
           <a href="#api-data">data</a>
           <a href="#api-scene">scene</a>
@@ -533,6 +540,97 @@ api.getObjectsByEngine("threejs");</code></pre>
         <pre><code>const url = api.getAsset("my_mod", "assets/icon.png");
 img.src = url;</code></pre>
         <p>MODの実行コード内（<code>main.js</code>）では、<code>__assets["assets/icon.png"]</code> で直接参照する方が簡単です。<code>getAsset</code> は他のMODのアセットを参照したい場合や、<code>modId</code> を動的に扱いたい場合に使います。</p>
+      </section>
+
+      <section id="api-blocks">
+        <h4 class="api-cat">コーディングタブ</h4>
+        <h3>blocks — 独自のカテゴリ・ブロック・JS生成</h3>
+        <p><code>api.blocks</code> は、MOD が<strong>自分のブロックと、そのJavaScript生成</strong>をコーディングタブへ足すための入口です。既存の <code>registerTriggerBlock</code> / <code>registerActionBlock</code>（既存の動きの組み合わせ）は、これまでどおり使えます。</p>
+        <pre><code>api.blocks.registerCategory("mymod_cat", { name: "マイMOD", colour: 160 });   // ツールボックスのカテゴリ（colour は色相 0–360）
+
+// 動作ブロック（文）
+api.blocks.register("mod_mymod_log", {
+  kind: "action", category: "mymod_cat",
+  parts: ["記録する", { text: "MSG", def: "hi" }, { checkbox: "LOUD", def: true }, "大きく"],
+  runtime: "function myLog(m, loud) { console.log(loud ? String(m).toUpperCase() : m); }",
+  code: c =&gt; `myLog(${c.json(c.field("MSG"))}, ${c.checked("LOUD")});`
+});
+// 値ブロック（数・文字・はい/いいえ）と、条件ブロック（output が Boolean の値ブロック）
+api.blocks.register("mod_mymod_double", { kind: "value", category: "mymod_cat", output: "Number",
+  parts: ["2倍", { value: "V", check: "Number" }], code: c =&gt; `${c.value("V", 0)} * 2` });
+api.blocks.register("mod_mymod_big", { kind: "condition", category: "mymod_cat",
+  parts: [{ value: "V", check: "Number" }, "が10より大きい"], code: c =&gt; `${c.value("V", 0)} &gt; 10` });
+// イベントブロック（帽子。トリガーのカテゴリに並ぶ）
+api.blocks.register("mod_mymod_when", { kind: "event", parts: ["アプリの準備ができたとき"],
+  wrap: c =&gt; `(async function () {\n${c.body}})();` });</code></pre>
+        <table class="api-table">
+          <thead><tr><th>spec の項目</th><th>説明</th></tr></thead>
+          <tbody>
+            <tr><td><code>kind</code></td><td><code>action</code>（文）/ <code>value</code>（値）/ <code>condition</code>（はい/いいえ）/ <code>event</code>（帽子）</td></tr>
+            <tr><td><code>parts</code></td><td>ブロックの見た目。文字列、<code>{ text }</code> <code>{ num }</code> <code>{ menu }</code> <code>{ el }</code>（図形の選択）に加えて、<code>{ value: "名前", check }</code>（値をつなぐ穴）、<code>{ statement: "名前" }</code>（中に文を入れる口）、<code>{ checkbox: "名前", def }</code></td></tr>
+            <tr><td><code>category</code></td><td><code>registerCategory</code> で登録したid。省略すると「MOD: ＜MOD名＞」に入る。<code>event</code> は常に「トリガー」に並ぶ</td></tr>
+            <tr><td><code>output</code></td><td><code>value</code> の型。<code>"Number"</code> / <code>"String"</code> / <code>"Boolean"</code> または <code>null</code>（何でも）。独自の型名（例 <code>"mod_a:Vector"</code>）も使える</td></tr>
+            <tr><td><code>code(c)</code></td><td>JS文字列を返す。<code>action</code> は文、<code>value</code>/<code>condition</code> は式（<code>await</code> は使えません）</td></tr>
+            <tr><td><code>wrap(c)</code></td><td><code>event</code> 用。<code>c.body</code>（下につながった処理のJS）を包んで、イベントを待ち受けるコードを返す</td></tr>
+            <tr><td><code>runtime</code></td><td>生成コードが使う補助関数など。そのMODのブロックを使った作品にだけ同梱される</td></tr>
+            <tr><td><code>colour</code> / <code>tooltip</code></td><td>色相 / ツールチップ</td></tr>
+          </tbody>
+        </table>
+        <p><code>code</code> / <code>wrap</code> に渡る <code>c</code>: <code>c.field(名前)</code> / <code>c.number(名前)</code> / <code>c.checked(名前)</code> / <code>c.value(名前, 既定値)</code> / <code>c.statements(名前)</code> / <code>c.selector(図形の項目名)</code>（その図形のCSSセレクタ）/ <code>c.json(値)</code> / <code>c.block</code>。</p>
+        <h3>守られること</h3>
+        <ul>
+          <li><strong>書き出したHTMLの中でも動きます。</strong>書き出しには本体の <code>AnimationApp</code> が入らないので、生成コードは <code>AnimationApp</code> に頼れません。必要な関数は <code>runtime</code> に文字列で渡してください。</li>
+          <li>生成コードは書き出す前に<strong>構文チェック</strong>されます。壊れていたらそのブロックだけが止まり（式は既定値になる）、コーディングタブに警告が出ます。<code>code()</code> が例外を投げても同じです。</li>
+          <li>動作ブロックの中身は <code>try/catch</code> で包まれ、実行時に失敗しても他のブロックは動き続けます（コンソールに出ます）。</li>
+          <li><strong>MODが入っていない環境で開いても、ブロックは捨てられません。</strong>「MODが入っていません」の印として保持され、保存し直しても中身が残り、MODを入れ直すと元に戻ります（警告も出ます）。</li>
+          <li>どのイベントにもつながっていないMODブロックは、動きません。</li>
+        </ul>
+        <div class="note"><strong>MOD間の連携:</strong> 値ブロックの <code>output</code> と、穴の <code>check</code> に<strong>同じ型名</strong>を使えば、別のMODのブロックをつなげられます（型が違えばつながりません）。<code>api.blocks.list({ modId, kind, category })</code> / <code>get(type)</code> / <code>listCategories()</code> / <code>onRegister(fn)</code> で他のMODのブロックを調べたり、登録を待ったりできます。<code>type</code> は他と重ならない名前に（<code>mod_&lt;MOD名&gt;_…</code> を推奨。既存のブロックや他のMODと重なると登録されません）。</div>
+      </section>
+
+      <section id="api-guard">
+        <h4 class="api-cat">安全・運用</h4>
+        <h3>MODの権限・名前空間・エラー隔離・ログ・依存関係</h3>
+        <div class="note"><strong>大事な前提:</strong> MODは利用者が自分で入れる JavaScript で、ブラウザ上では本体と同じ権限で動きます。ここでの「権限」は、MOD API の入口で止める仕組みです。MODが何をするつもりかを<strong>宣言させ、入れる前に利用者に見せ</strong>、宣言していない操作を<strong>うっかり／想定外に行ったときに止める</strong>ためのもので、<strong>悪意あるコードを閉じ込める安全な隔離（サンドボックス）ではありません</strong>（MODが <code>window</code> や <code>document</code> を直接触ることまでは止められません）。信頼できるMODだけ入れてください。</div>
+        <p><code>mod.json</code> に、次の項目を書けます（すべて省略可能。省略した従来のMODはこれまでどおり動きます）。</p>
+        <pre><code>{
+  "id": "my_mod", "name": "マイMOD", "version": "1.2.0",
+  "apiVersion": "&gt;=1.2",
+  "permissions": ["ui", "shapes.read", "blocks", "data"],
+  "dependencies": { "base_mod": "^1.0" }
+}</code></pre>
+        <table class="api-table">
+          <thead><tr><th>項目</th><th>説明</th></tr></thead>
+          <tbody>
+            <tr><td><code>apiVersion</code></td><td>必要な MOD API のバージョン範囲（<code>api.apiVersion</code>、いまは <code>1.2.0</code>）。満たさないMODは入れられず、起動時は理由つきで止まる。範囲は <code>*</code> <code>1.2</code> <code>^1.0</code> <code>~1.2</code> <code>&gt;=1.0 &lt;2</code> など</td></tr>
+            <tr><td><code>permissions</code></td><td>使う操作の宣言。<strong>書いたMODだけ</strong>、宣言のない操作が止まり（<code>ModPermissionError</code>）、idの名前空間も確認される。書かないMODは従来どおり全機能（確認はしない）</td></tr>
+            <tr><td><code>dependencies</code></td><td>依存するMODのidとバージョン範囲（<code>{ "base_mod": "^1.0" }</code>、または <code>["base_mod"]</code>）。依存先が無い・合わないMODは入れられず、起動時は依存先を先に動かす。依存先をアンインストールするときは、依存するMODを知らせる</td></tr>
+          </tbody>
+        </table>
+        <h3>権限の一覧</h3>
+        <table class="api-table">
+          <thead><tr><th>権限</th><th>使える操作</th></tr></thead>
+          <tbody>
+            <tr><td><code>ui</code></td><td><code>registerUI</code> / <code>registerFileMenuItem</code> / <code>registerTool</code> / <code>registerBrush</code> / <code>getUIArea</code></td></tr>
+            <tr><td><code>shapes.read</code></td><td><code>getSelected</code> / <code>getLayers</code> / <code>getObjectsBy*</code> / <code>isLayer*</code> / <code>getSceneSnapshot</code> / <code>scene.find・get・getSelection・getGroupMembers</code></td></tr>
+            <tr><td><code>shapes.write</code></td><td><code>addShape</code> / <code>addObject</code> / <code>updateObject</code> / <code>removeObject</code> / <code>setSelectedPatch</code> / <code>createLayer</code> / <code>registerShapeType</code> / <code>registerThreeRenderer</code> / <code>scene</code> の変更系</td></tr>
+            <tr><td><code>blocks</code></td><td><code>registerTriggerBlock</code> / <code>registerActionBlock</code> / <code>blocks.*</code></td></tr>
+            <tr><td><code>physics</code></td><td><code>physics.*</code></td></tr>
+            <tr><td><code>data</code></td><td><code>data.*</code>（自分のMODのデータ）</td></tr>
+            <tr><td><code>data.others</code></td><td>他のMODのデータを読み書きする</td></tr>
+            <tr><td><code>events</code></td><td><code>on</code> / <code>off</code> / <code>once</code> / <code>physics.on</code></td></tr>
+            <tr><td><code>network</code></td><td><code>libraries.load</code> / <code>declare</code> / <code>get</code></td></tr>
+          </tbody>
+        </table>
+        <p><code>registerMod</code> / <code>toast</code> / <code>setStatus</code> / <code>redraw</code> / <code>getBounds</code> / <code>getCenter</code> / <code>getAsset</code> / <code>log</code> / <code>getModInfo</code> は権限なしで使えます。</p>
+        <h3>名前空間</h3>
+        <p><code>permissions</code> を書いたMODのみ。<code>registerTool</code> / <code>registerBrush</code> / <code>registerUI</code> / <code>registerFileMenuItem</code> / <code>registerShapeType</code> / <code>registerTriggerBlock</code> / <code>registerActionBlock</code> / <code>blocks.register</code> / <code>blocks.registerCategory</code> の id は、MOD名で始めます（<code>my_mod_xxx</code> または <code>mod_my_mod_xxx</code>。<code>.</code> <code>:</code> <code>-</code> 区切りも可）。違うと <code>ModNamespaceError</code>。<code>data</code> は自分のMOD名以外を指すと（<code>data.others</code> が無ければ）止まります。</p>
+        <h3>エラーの隔離と停止</h3>
+        <p>すべてのZIP MODに効きます。MODが渡したコールバック（ツール・ブラシ・図形の描画・UI・ブロックの <code>code</code> など、<code>api.on</code> / <code>physics.on</code> のハンドラー、<code>data</code> の移行）が例外を投げても、本体には波及せず、そのMODのログに記録されます。<strong>10秒のうちに5回続くと、そのMODを停止</strong>します（購読の解除・以後のコールバック停止）。MOD一覧に「エラーで停止中」と理由が出て、再読み込みで復帰します。</p>
+        <h3>ログ</h3>
+        <p><code>api.log.info / warn / error / debug(...)</code> は、そのMOD専用のログ（直近200件）に残り、コンソールにも出ます。MOD一覧の「ログ」ボタンで見られ、コピーできます。<code>api.getModLogs(modId)</code> / <code>api.getModInfo(modId)</code>（権限・停止状態・エラー数）でも読めます。</p>
+        <h3>MODの窓口</h3>
+        <p>MODの <code>main.js</code> を実行している<strong>間だけ</strong>、<code>window.AnimationApp</code> はそのMOD専用の窓口になります（<code>api.modId</code> と <code>api.log</code> が増える）。<code>main.js</code> の先頭で <code>const api = window.AnimationApp;</code> として持っておいてください（あとから非同期で <code>window.AnimationApp</code> を参照すると、窓口を通らない本物が返ります）。</p>
       </section>
 
       <section id="api-events">

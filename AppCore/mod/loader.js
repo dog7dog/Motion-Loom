@@ -158,8 +158,10 @@ function _executeZipMod(manifest, files, assetMap) {
   // （api.js 側で参照。ZIP MODは LoadedZipMods で管理する）
   window.__mpZipModExecuting = true;
   try {
-    // eslint-disable-next-line no-new-func
-    new Function('__assets', '__modId', combined)(assetMap, manifest.id);
+    // 実行中だけ window.AnimationApp を「このMOD専用の窓口」にする（権限・名前空間・エラー隔離・ログ。guard.js）
+    const run = () => new Function('__assets', '__modId', combined)(assetMap, manifest.id);
+    if (window.mlcModGuard) { mlcModGuard.register(manifest); mlcModGuard.runAsMod(manifest.id, run); }
+    else run();
   } finally {
     window.__mpZipModExecuting = false;
   }
@@ -244,6 +246,23 @@ async function _doInstallZipMod(file) {
       );
     });
     await Promise.all(pending);
+
+    // MOD APIのバージョン・依存MODを確かめ、権限を宣言しているMODは求める権限を見せて確認する
+    if (window.mlcModGuard) {
+      const chk = mlcModGuard.checkManifest(manifest, LoadedZipMods.filter(m => m.enabled).map(m => ({ id: m.id, version: m.version })));
+      if (!chk.ok) {
+        await mlcAlert({ title: 'MODをインストールできません', message: chk.reason + '\n\n（このMODは取り込まれていません。アプリはそのまま使えます）' });
+        setStatus('MODインストール失敗'); return;
+      }
+      if (chk.strict) {
+        const lines = chk.permissions.length ? chk.permissions.map(p => '・' + mlcModGuard.PERM_LABELS[p]).join('\n') : '（特別な権限は求めていません）';
+        const deps = Object.keys(chk.dependencies);
+        const ok = await mlcConfirm({ title: 'MODが求める権限', okLabel: 'インストール',
+          message: 'MOD「' + (manifest.name || manifest.id) + '」は次の操作を行うと宣言しています。\n\n' + lines + (deps.length ? '\n\n依存するMOD: ' + deps.join(', ') : '')
+            + '\n\n※ 宣言していない操作はMOD APIの入口で止まりますが、これは安全な隔離ではありません。信頼できるMODだけ入れてください。' });
+        if (!ok) { setStatus('MODのインストールを取りやめました'); return; }
+      }
+    }
 
     // 同IDの既存MODを上書き
     if (LoadedZipMods.some(m => m.id === manifest.id)) {
@@ -364,12 +383,24 @@ async function loadZipMods() {
   try { records = await _idbGetAll(); }
   catch (e) { console.warn('[ZIP MOD] IndexedDB 読み込み失敗:', e); return; }
 
+  // 依存されるMODが先に動くよう並べ替える
+  if (window.mlcModGuard) records = mlcModGuard.sortByDependencies(records);
+
   for (const { manifest, files } of records) {
     if (LoadedZipMods.some(m => m.id === manifest.id)) continue;
     // セーフモード・無効化されたMODは実行せず、一覧にだけ出す（そこから有効化・削除できる）
     if (_SAFE_MODS || _disabledModIds().includes(manifest.id)) {
       LoadedZipMods.push({ ...manifest, _isZip: true, enabled: false, _off: _SAFE_MODS ? 'safe' : 'user' });
       continue;
+    }
+    // MOD APIのバージョン・依存MODが満たされないものは、動かさずに理由を一覧へ出す
+    if (window.mlcModGuard) {
+      const chk = mlcModGuard.checkManifest(manifest, LoadedZipMods.filter(m => m.enabled).map(m => ({ id: m.id, version: m.version })));
+      if (!chk.ok) {
+        LoadedZipMods.push({ ...manifest, _isZip: true, enabled: false, _off: 'dep', _reason: chk.reason });
+        setTimeout(() => toast('ti-alert-triangle', 'MOD「' + (manifest.name || manifest.id) + '」は動かせません: ' + chk.reason, 'warn'), 1500);
+        continue;
+      }
     }
     try {
       const assetMap = _buildBlobUrls(manifest.id, files);
@@ -414,7 +445,10 @@ function showModsModal() {
             <strong>${escapeHtml(m.name || m.id)}</strong>
             <span class="mod-level">LEVEL ${escapeHtml(String(m.level || 1))}</span>
             <span class="mod-zip-badge">ZIP</span>
-            ${m.enabled ? '' : `<span class="mod-level" style="background:var(--warn)">${m._off === 'safe' ? 'セーフモードで停止中' : (m.error ? '起動に失敗' : '無効')}</span>`}
+            ${m.enabled ? '' : `<span class="mod-level" style="background:var(--warn)">${m._off === 'safe' ? 'セーフモードで停止中' : (m._off === 'dep' ? '動かせません' : (m.error ? '起動に失敗' : '無効'))}</span>`}
+            ${m._suspended ? '<span class="mod-level" style="background:var(--warn)">エラーで停止中</span>' : ''}
+            ${m.permissions ? '<span class="mod-level" title="mod.json に権限を宣言しているMOD">権限宣言あり</span>' : '<span class="mod-level" title="permissions の宣言がない従来形式。MOD APIの全機能を使えます">権限宣言なし</span>'}
+            <button class="mlc-btn mod-log-btn" data-zip-id="${escapeHtml(m.id)}">ログ</button>
             ${_SAFE_MODS ? '' : `<button class="mlc-btn mod-toggle-btn" data-zip-id="${escapeHtml(m.id)}" data-on="${m.enabled ? '1' : '0'}">${m.enabled ? '無効にする' : '有効にする'}</button>`}
             <button class="mlc-btn danger mod-uninstall-btn" data-zip-id="${escapeHtml(m.id)}">アンインストール</button>
           </div>
@@ -422,6 +456,10 @@ function showModsModal() {
           ${m.author  ? `<div class="mod-meta">作者: ${escapeHtml(m.author)}</div>` : ''}
           ${m.version ? `<div class="mod-meta">ver ${escapeHtml(String(m.version))}</div>` : ''}
           ${m.error   ? `<div class="mod-error">ERROR: ${escapeHtml(m.error)}</div>` : ''}
+          ${m._reason ? `<div class="mod-error">${escapeHtml(m._reason)}</div>` : ''}
+          ${m._suspended ? `<div class="mod-error">停止の理由: ${escapeHtml(m._suspended)}（再読み込みで復帰します）</div>` : ''}
+          ${m.permissions && m.permissions.length && window.mlcModGuard ? `<div class="mod-meta">権限: ${m.permissions.map(p => escapeHtml(mlcModGuard.PERM_LABELS[p] || p)).join(' / ')}</div>` : ''}
+          ${m.dependencies && window.mlcModGuard && Object.keys(mlcModGuard.normalizeDeps(m.dependencies)).length ? `<div class="mod-meta">依存: ${Object.entries(mlcModGuard.normalizeDeps(m.dependencies)).map(([k, v]) => escapeHtml(k + (v === '*' ? '' : ' ' + v))).join(', ')}</div>` : ''}
         </div>
       `).join('')
     : '<div class="mod-desc">インストール済みのMODはありません。下のボタンからZIPを選んでインストールしてください。</div>';
@@ -451,16 +489,32 @@ function showModsModal() {
           setTimeout(() => location.reload(), 500);
         });
       });
+      modal.querySelectorAll('.mod-log-btn').forEach(btn => {
+        btn.addEventListener('click', e => { e.stopPropagation(); showModLog(btn.dataset.zipId); });
+      });
       modal.querySelectorAll('.mod-uninstall-btn').forEach(btn => {
         btn.addEventListener('click', async e => {
           e.stopPropagation();
           const id = btn.dataset.zipId;
           if (!id) return;
-          if (!await mlcConfirm({ title: 'MODのアンインストール', message: `MOD「${id}」をアンインストールしますか？\n（この操作の後、ページが再読み込みされます）`, okLabel: 'アンインストール', danger: true })) return;
+          const deps = window.mlcModGuard ? mlcModGuard.dependentsOf(id) : [];
+          const depNote = deps.length ? `\n\n⚠ 次のMODがこのMODに依存しています。再読み込み後、動かなくなります: ${deps.join(', ')}` : '';
+          if (!await mlcConfirm({ title: 'MODのアンインストール', message: `MOD「${id}」をアンインストールしますか？\n（この操作の後、ページが再読み込みされます）${depNote}`, okLabel: 'アンインストール', danger: true })) return;
           await uninstallZipMod(id);
         });
       });
     } });
+}
+
+// MODごとのログ（MODの api.log と、本体が捕まえたエラー）
+function showModLog(id) {
+  const logs = (window.AnimationApp && AnimationApp.getModLogs) ? AnimationApp.getModLogs(id) : [];
+  const fmt = l => new Date(l.t).toLocaleTimeString() + ' [' + l.level + '] ' + l.msg;
+  const body = logs.length ? logs.map(l => `<div class="mod-meta" style="${l.level === 'error' ? 'color:var(--warn)' : ''}">${escapeHtml(fmt(l))}</div>`).join('')
+    : '<div class="mod-desc">ログはまだありません（読み込み時の記録と、MODの api.log、MODのエラーがここに出ます）。</div>';
+  mlcDialog({ title: 'MODのログ: ' + id, html: `<div style="max-height:50vh;overflow:auto;font-family:monospace">${body}</div>`, wide: true,
+    buttons: [{ label: 'コピー', value: false, id: 'mod-log-copy' }, { label: '閉じる', value: true, cancel: true }],
+    onOpen: modal => { modal.querySelector('#mod-log-copy')?.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); try { navigator.clipboard.writeText(logs.map(fmt).join('\n')); toast('ti-copy', 'ログをコピーしました'); } catch (err) { /* noop */ } }); } });
 }
 
 function escapeHtml(v) {

@@ -42,8 +42,12 @@ A MOD ID may contain only letters, digits, and underscores.
 | `description` | Description shown in the MOD list |
 | `scripts` | List of JS files to load (in execution order; defaults to `main.js` if omitted) |
 | `styles` | List of CSS files to load (optional) |
+| `apiVersion` | Optional. The range of MOD API versions the MOD requires (e.g. `">=1.2"`) |
+| `permissions` | Optional. The operations the MOD uses (e.g. `["ui", "shapes.read"]`). Undeclared operations are stopped |
+| `dependencies` | Optional. The other MODs it depends on (e.g. `{ "base_mod": "^1.0" }`) |
 
 The file may be named either `mod.json` or `manifest.json`.
+For `apiVersion`, `permissions`, and `dependencies`, see [MOD permissions, namespaces, error isolation, logs, and dependencies](./MOD_API_REFERENCE.md#mod-permissions-namespaces-error-isolation-logs-and-dependencies) in MOD_API_REFERENCE.md. Note that permissions are not a sandbox.
 The `level` / `enabled` fields are accepted but currently not read
 (see [MOD_SDK.md](./MOD_SDK.md) for details).
 

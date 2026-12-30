@@ -505,6 +505,114 @@ s.transaction(() => {                           // まとめて1回のUndo。途
 
 ---
 
+## blocks — 独自のカテゴリ・ブロック・JS生成
+
+`api.blocks` は、MOD が **自分のブロックと、そのJavaScript生成**をコーディングタブへ足すための入口です。
+既存の `registerTriggerBlock` / `registerActionBlock`（既存の動きの組み合わせ）は、これまでどおり使えます。
+
+```js
+api.blocks.registerCategory("mymod_cat", { name: "マイMOD", colour: 160 });   // ツールボックスのカテゴリ（colour は色相 0–360）
+
+// 動作ブロック（文）
+api.blocks.register("mod_mymod_log", {
+  kind: "action", category: "mymod_cat",
+  parts: ["記録する", { text: "MSG", def: "hi" }, { checkbox: "LOUD", def: true }, "大きく"],
+  runtime: "function myLog(m, loud) { console.log(loud ? String(m).toUpperCase() : m); }",
+  code: c => `myLog(${c.json(c.field("MSG"))}, ${c.checked("LOUD")});`
+});
+// 値ブロック（数・文字・はい/いいえ）と、条件ブロック（output が Boolean の値ブロック）
+api.blocks.register("mod_mymod_double", { kind: "value", category: "mymod_cat", output: "Number",
+  parts: ["2倍", { value: "V", check: "Number" }], code: c => `${c.value("V", 0)} * 2` });
+api.blocks.register("mod_mymod_big", { kind: "condition", category: "mymod_cat",
+  parts: [{ value: "V", check: "Number" }, "が10より大きい"], code: c => `${c.value("V", 0)} > 10` });
+// イベントブロック（帽子。トリガーのカテゴリに並ぶ）
+api.blocks.register("mod_mymod_when", { kind: "event", parts: ["アプリの準備ができたとき"],
+  wrap: c => `(async function () {\n${c.body}})();` });
+```
+
+| spec の項目 | 説明 |
+|---|---|
+| `kind` | `action`（文）/ `value`（値）/ `condition`（はい/いいえ）/ `event`（帽子） |
+| `parts` | ブロックの見た目。文字列、`{ text }` `{ num }` `{ menu }` `{ el }`（図形の選択）に加えて、`{ value: "名前", check }`（値をつなぐ穴）、`{ statement: "名前" }`（中に文を入れる口）、`{ checkbox: "名前", def }` |
+| `category` | `registerCategory` で登録したid。省略すると「MOD: ＜MOD名＞」に入る。`event` は常に「トリガー」に並ぶ |
+| `output` | `value` の型。`"Number"` / `"String"` / `"Boolean"` または `null`（何でも）。独自の型名（例 `"mod_a:Vector"`）も使える |
+| `code(c)` | JS文字列を返す。`action` は文、`value`/`condition` は式（`await` は使えません） |
+| `wrap(c)` | `event` 用。`c.body`（下につながった処理のJS）を包んで、イベントを待ち受けるコードを返す |
+| `runtime` | 生成コードが使う補助関数など。そのMODのブロックを使った作品にだけ同梱される |
+| `colour` / `tooltip` | 色相 / ツールチップ |
+
+`code` / `wrap` に渡る `c`: `c.field(名前)` / `c.number(名前)` / `c.checked(名前)` / `c.value(名前, 既定値)` / `c.statements(名前)` /
+`c.selector(図形の項目名)`（その図形のCSSセレクタ）/ `c.json(値)` / `c.block`。
+
+**守られること**
+- **書き出したHTMLの中でも動きます。** 書き出しには本体の `AnimationApp` が入らないので、生成コードは `AnimationApp` に頼れません。必要な関数は `runtime` に文字列で渡してください。
+- 生成コードは書き出す前に**構文チェック**されます。壊れていたらそのブロックだけが止まり（式は既定値になる）、コーディングタブに警告が出ます。`code()` が例外を投げても同じです。
+- 動作ブロックの中身は `try/catch` で包まれ、実行時に失敗しても他のブロックは動き続けます（コンソールに出ます）。
+- **MODが入っていない環境で開いても、ブロックは捨てられません。** 「MODが入っていません」の印として保持され、保存し直しても中身が残り、MODを入れ直すと元に戻ります（警告も出ます）。
+- どのイベントにもつながっていないMODブロックは、動きません。
+
+**MOD間の連携**: 値ブロックの `output` と、穴の `check` に**同じ型名**を使えば、別のMODのブロックをつなげられます（型が違えばつながりません）。
+`api.blocks.list({ modId, kind, category })` / `get(type)` / `listCategories()` / `onRegister(fn)`（他のMODのブロックを調べる・登録を待つ）が使えます。
+`type` は他と重ならない名前に（`mod_<MOD名>_…` を推奨。既存のブロックや他のMODと重なると登録されません）。
+
+---
+
+## MODの権限・名前空間・エラー隔離・ログ・依存関係
+
+> **大事な前提**: MODは利用者が自分で入れる JavaScript で、ブラウザ上では本体と同じ権限で動きます。ここでの「権限」は、
+> MOD API の入口で止める仕組みです。MODが何をするつもりかを**宣言させ、入れる前に利用者に見せ**、宣言していない操作を
+> **うっかり／想定外に行ったときに止める**ためのもので、**悪意あるコードを閉じ込める安全な隔離（サンドボックス）ではありません**
+> （MODが `window` や `document` を直接触ることまでは止められません）。信頼できるMODだけ入れてください。
+
+`mod.json` に、次の項目を書けます（すべて省略可能。省略した従来のMODはこれまでどおり動きます）。
+
+```json
+{
+  "id": "my_mod", "name": "マイMOD", "version": "1.2.0",
+  "apiVersion": ">=1.2",
+  "permissions": ["ui", "shapes.read", "blocks", "data"],
+  "dependencies": { "base_mod": "^1.0" }
+}
+```
+
+| 項目 | 説明 |
+|---|---|
+| `apiVersion` | 必要な MOD API のバージョン範囲（`api.apiVersion`、いまは `1.2.0`）。満たさないMODは入れられず、起動時は理由つきで止まる。範囲は `*` `1.2` `^1.0` `~1.2` `>=1.0 <2` など |
+| `permissions` | 使う操作の宣言。**書いたMODだけ**、宣言のない操作が止まり（`ModPermissionError`）、idの名前空間も確認される。書かないMODは従来どおり全機能（確認はしない） |
+| `dependencies` | 依存するMODのidとバージョン範囲（`{ "base_mod": "^1.0" }`、または `["base_mod"]`）。依存先が無い・合わないMODは入れられず、起動時は依存先を先に動かす。依存先をアンインストールするときは、依存するMODを知らせる |
+
+**権限の一覧**
+
+| 権限 | 使える操作 |
+|---|---|
+| `ui` | `registerUI` / `registerFileMenuItem` / `registerTool` / `registerBrush` / `getUIArea` |
+| `shapes.read` | `getSelected` / `getLayers` / `getObjectsBy*` / `isLayer*` / `getSceneSnapshot` / `scene.find・get・getSelection・getGroupMembers` |
+| `shapes.write` | `addShape` / `addObject` / `updateObject` / `removeObject` / `setSelectedPatch` / `createLayer` / `registerShapeType` / `registerThreeRenderer` / `scene` の変更系 |
+| `blocks` | `registerTriggerBlock` / `registerActionBlock` / `blocks.*` |
+| `physics` | `physics.*` |
+| `data` | `data.*`（自分のMODのデータ） |
+| `data.others` | 他のMODのデータを読み書きする |
+| `events` | `on` / `off` / `once` / `physics.on` |
+| `network` | `libraries.load` / `declare` / `get` |
+
+`registerMod` / `toast` / `setStatus` / `redraw` / `getBounds` / `getCenter` / `getAsset` / `log` / `getModInfo` は権限なしで使えます。
+
+**名前空間**（`permissions` を書いたMODのみ）: `registerTool` / `registerBrush` / `registerUI` / `registerFileMenuItem` / `registerShapeType` / `registerTriggerBlock` / `registerActionBlock` /
+`blocks.register` / `blocks.registerCategory` の id は、MOD名で始めます（`my_mod_xxx` または `mod_my_mod_xxx`。`.` `:` `-` 区切りも可）。違うと `ModNamespaceError`。
+`data` は自分のMOD名以外を指すと（`data.others` が無ければ）止まります。
+
+**エラーの隔離と停止**（すべてのZIP MODに効く）: MODが渡したコールバック（ツール・ブラシ・図形の描画・UI・ブロックの `code` など、`api.on` / `physics.on` のハンドラー、`data` の移行）が例外を投げても、
+本体には波及せず、そのMODのログに記録されます。**10秒のうちに5回続くと、そのMODを停止**します（購読の解除・以後のコールバック停止）。
+MOD一覧に「エラーで停止中」と理由が出て、再読み込みで復帰します。
+
+**ログ**: `api.log.info / warn / error / debug(...)` は、そのMOD専用のログ（直近200件）に残り、コンソールにも出ます。
+MOD一覧の「ログ」ボタンで見られ、コピーできます。`api.getModLogs(modId)` / `api.getModInfo(modId)`（権限・停止状態・エラー数）でも読めます。
+
+**MODの窓口**: MODの `main.js` を実行している**間だけ**、`window.AnimationApp` はそのMOD専用の窓口になります（`api.modId` と `api.log` が増える）。
+`main.js` の先頭で `const api = window.AnimationApp;` として持っておいてください（あとから非同期で `window.AnimationApp` を参照すると、窓口を通らない本物が返ります）。
+
+---
+
 ## ユーティリティ
 
 ```js

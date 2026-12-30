@@ -685,6 +685,7 @@ function mlcShapeDropdownOptionsAll() {
 function _mlcAppendParts(block, input, parts) {
   parts.forEach(part => {
     if (typeof part === 'string') { input.appendField(part); return; }
+    if (part.__checkbox) { input.appendField(new Blockly.FieldCheckbox(part.__checkbox.def ? 'TRUE' : 'FALSE'), part.__checkbox.checkbox); return; }
     if (part.physics) {
       const field = new Blockly.FieldDropdown(mlcPhysicsOptions);
       const load = field.loadState;
@@ -715,6 +716,7 @@ function _mlcAppendParts(block, input, parts) {
 // トリガーブロック1個ぶんの定義。defineMlcBlocks() の一括登録と、
 // MODが後から1個だけ足す registerMlcTriggerBlock() の両方から呼ばれる。
 function _mlcDefineTriggerBlock(type, spec) {
+  if (spec.modDefine) { spec.modDefine(type); return; } // MODの独自イベントブロック（blocks_api.js）
   Blockly.Blocks[type] = {
     init: function () {
       _mlcAppendParts(this, this.appendDummyInput(), spec.parts);
@@ -769,6 +771,7 @@ function defineMlcBlocks() {
 
   Object.entries(MLC_TRIGGER_BLOCKS).forEach(([type, spec]) => _mlcDefineTriggerBlock(type, spec));
   Object.entries(MLC_ACTION_BLOCKS).forEach(([type, spec]) => _mlcDefineActionBlock(type, spec));
+  if (typeof mlcModBlocksDefineAll === 'function') mlcModBlocksDefineAll(); // MODの独自ブロックと「MOD未導入」の印
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -948,6 +951,8 @@ function mlcToolboxJson() {
       { kind: 'category', name: '時間', colour: String(MLC_FLOW_COLOUR.time), contents: blocksIn(MLC_FLOW_BLOCKS, s => s.group === 'time') },
       { kind: 'category', name: 'ページ', colour: String(MLC_FLOW_COLOUR.page),
         contents: blocksIn(MLC_FLOW_BLOCKS, s => s.group === 'page').concat(blocksIn(MLC_VALUE_BLOCKS)) },
+      // MODが registerCategory / blocks.register で足したカテゴリ
+      ...(typeof mlcModBlocksToolbox === 'function' ? mlcModBlocksToolbox() : []),
       // ここから下はBlockly標準のブロック（分岐・繰り返し・計算・変数・関数）
       { kind: 'category', name: '分岐', colour: '210', contents: b(['controls_if', 'logic_compare', 'logic_operation', 'logic_negate', 'logic_boolean']) },
       { kind: 'category', name: '繰り返し', colour: '120', contents: [

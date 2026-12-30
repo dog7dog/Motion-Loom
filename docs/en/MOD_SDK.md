@@ -52,6 +52,9 @@ shown in the MOD list and is not used for permission control.
 The `enabled` field is a leftover from the days of server-based distribution and is
 currently not read (installed MODs are always enabled; to disable one, uninstall it).
 
+You can also write the optional fields `apiVersion` (required MOD API version range), `permissions` (declared operations), and `dependencies` (other MODs it depends on).
+Permissions are not a sandbox; see [MOD permissions, namespaces, error isolation, logs, and dependencies](./MOD_API_REFERENCE.md#mod-permissions-namespaces-error-isolation-logs-and-dependencies).
+
 You can also declare external libraries in the optional `libraries` field.
 
 ```json

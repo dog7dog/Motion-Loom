@@ -175,6 +175,8 @@ function registerMlcJsGenerators() {
   // generateBlocklyProgramJs() 側が組み立てる。
   Object.keys(MLC_TRIGGER_BLOCKS).forEach(type => put(type, () => ''));
 
+  if (typeof mlcModBlocksRegisterGenerators === 'function') mlcModBlocksRegisterGenerators(put, gen); // MODの独自ブロック
+
   _mlcPatchProcedureCalls(gen, put);
 }
 
@@ -255,6 +257,7 @@ const MLC_TRIGGER_DOM_EVENT = {
 
 // トリガーの種類ごとに、処理をどう起動するかを組み立てる
 function _mlcWrapTrigger(spec, top, body) {
+  if (spec.modWrap) return spec.modWrap(top, body); // MODの独自イベントブロック
   const inner = _mlcIndent(body, '    ');
 
   if (spec.noElement && spec.trigger === 'load') {
@@ -438,6 +441,7 @@ function generateBlocklyProgramJs(ws) {
 
   registerMlcJsGenerators();
   gen.init(workspace);
+  if (typeof mlcModBlocksBeginCodegen === 'function') mlcModBlocksBeginCodegen();
 
   let out = '';
   let hasImperative = false;
@@ -448,6 +452,7 @@ function generateBlocklyProgramJs(ws) {
     if (!spec) {
       // 関数定義などトリガー以外の最上位ブロック。
       // 生成器を通すことで関数定義が gen の定義一覧に登録される。
+      if (typeof mlcModBlockTypes === 'function' && mlcModBlockTypes().includes(top.type)) return; // どのイベントにもつながっていないMODブロックは動かさない
       out += gen.blockToCode(top) || '';
       return;
     }
@@ -467,9 +472,10 @@ function generateBlocklyProgramJs(ws) {
   if (!code) return '';
 
   // Capture this simulation so delayed blocks cannot affect a replay or another project.
+  const runtime = MLC_JS_RUNTIME + (typeof mlcModBlocksRuntimeFor === 'function' ? mlcModBlocksRuntimeFor(workspace) : '');
   if (code.includes('wamCommand?.(') || code.includes('wamGet(')) {
-    return '(function(wamCommand, wamInfo){\n' + MLC_JS_RUNTIME + '\n' + code
+    return '(function(wamCommand, wamInfo){\n' + runtime + '\n' + code
       + '\n})(function () { var s = document.querySelector("#mlc-stage"); return s && s.wamPhysics ? s.wamPhysics.apply(s, arguments) : undefined; }, function () { var s = document.querySelector("#mlc-stage"); return s && s.wamPhysicsInfo ? s.wamPhysicsInfo() : null; });\n';
   }
-  return (hasImperative ? MLC_JS_RUNTIME + '\n\n' : '') + code + '\n';
+  return (hasImperative ? runtime + '\n\n' : '') + code + '\n';
 }
