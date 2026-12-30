@@ -121,6 +121,14 @@ MODが追加したブロック・図形・UIなどを個別に取り消す仕組
 
 [mod-api.d.ts](mod-api.d.ts) を MOD のフォルダに置くと、VS Code などで `AnimationApp.` の補完と型チェックが効きます（JavaScript のままでも、ファイルの先頭に `// @ts-check` と `/// <reference path="mod-api.d.ts" />` を書けば使えます）。
 
+## 安全・配布に関する機能
+
+- **サンドボックスMOD**（`mod.json` の `isolation: "sandbox"`）: 画面・保存領域・通信から隔離して動かします。
+- **署名**（`tools/mod-sign.mjs`）とチェックサム、更新の確認（`updateUrl`）。
+- **権限の取り消し**: 利用者がMOD一覧から、権限をあとから外せます。
+
+詳しくは [MOD_API_REFERENCE.md](./MOD_API_REFERENCE.md) の「権限をあとから外す」「配布: チェックサム・署名・更新」「サンドボックスMOD（isolation）」を参照してください。
+
 ## 詳細リファレンス
 
 - [MOD_API_REFERENCE.md](./MOD_API_REFERENCE.md) — 全 API の仕様

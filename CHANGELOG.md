@@ -7,6 +7,12 @@
 ## [未リリース]
 
 ### 追加
+- MOD API を堅牢化・拡充:
+  - **サンドボックスMOD**（`mod.json` に `"isolation": "sandbox"`）: 本体の画面・保存領域・通信から隔離された場所（iframe の中の Worker）で動く。通信はCSPで止まり、無限ループは5秒で止める。APIの呼び出しは許可リストと権限の確認を通る。
+  - **権限をあとから外せる**: MOD一覧の「権限」から、権限ごとにオフにできる（権限を宣言していない従来のMODも、権限を絞れる）。
+  - **MODデータの Undo/Redo**: `api.data` の変更が元に戻せる（`scene.transaction` で図形と1回にまとめられる、`{ undo: false }` で除外）。`dataChange` イベントを追加。
+  - **チェックサム・署名・更新**: インストール時にZIPの SHA-256 と署名（ECDSA P-256 + SHA-256）、更新の内容（新しい版か・古い版に戻るか・鍵が変わっていないか）を確認。`mod.json` の `updateUrl` と「更新を確認」。署名ツール `tools/mod-sign.mjs`。
+  - **MODブロックのループ保護**: ブロックが出すコードの `while` / `for` に見張り役を差し込み、3秒以上回り続けるループを止める（プレビュー・書き出しとも）。
 - MOD API に `api.settings`（MODの設定項目を宣言すると、MOD一覧の「設定」ボタンから編集できる。ブラウザに保存）と `api.dialog`（`alert` / `confirm` / `prompt` / `form`。権限 `ui`）を追加（MOD API 1.3.0）。
 - MODのコードの中の `AnimationApp` という名前を、そのMODの窓口に固定。`setTimeout` や `await` のあとでも、権限・ログ・エラー隔離が効く。
 - MOD API の型定義 `docs/mod-api.d.ts`（エディタで補完・型チェックができる）を追加。

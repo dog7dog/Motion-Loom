@@ -10,7 +10,8 @@
     'projectNew', 'projectLoad', 'projectSave',
     'shapeAdd', 'shapeChange', 'shapeRemove', 'selectionChange',
     'previewStart', 'previewStop', 'exportStart', 'exportEnd',
-    'modEnable', 'modDisable'
+    'modEnable', 'modDisable',
+    'dataChange'
   ];
   const listeners = new Map(TYPES.map(t => [t, new Set()]));
   const SHAPE_EVENTS = ['shapeAdd', 'shapeChange', 'shapeRemove'];

@@ -39,6 +39,17 @@
       return true;
     } catch (e) { return e.message || String(e); }
   };
+  // 終わらないループで画面が固まらないよう、MODが作ったコードの while / for に見張りを差し込む（loop_guard.js）。
+  // 差し込めない（解析できない）ときや、差し込んだら構文エラーになるときは、元のコードのまま使う
+  const guardLoops = (kind, code, modId, where) => {
+    const lg = window.mlcModLoopGuard;
+    if (!lg || typeof code !== 'string') return code;
+    const r = lg.instrument(code);
+    if (!r.ok) { log(modId, 'warn', where + ': ループの保護を付けられませんでした（コードを解析できません）'); return code; }
+    if (!r.count) return code;
+    if (syntaxOk(kind, r.code) !== true) { log(modId, 'warn', where + ': ループの保護を付けられませんでした'); return code; }
+    return r.code;
+  };
   const defaultFor = out => {
     const o = Array.isArray(out) ? out[0] : out;
     return o === 'Boolean' ? 'false' : o === 'String' ? '""' : o === 'Number' ? '0' : 'null';
@@ -98,6 +109,7 @@
     if (typeof code !== 'string') { log(modId, 'warn', 'runtime は文字列で指定してください'); return false; }
     const ok = syntaxOk('stmt', code);
     if (ok !== true) { log(modId, 'error', 'runtime に構文エラーがあります: ' + ok); return false; }
+    code = guardLoops('stmt', code, modId, 'runtime');
     const key = modId || '';
     (RUNTIMES[key] = RUNTIMES[key] || []);
     if (!RUNTIMES[key].includes(code)) RUNTIMES[key].push(code);
@@ -232,18 +244,20 @@
       if (s.kind === 'event') { put(type, () => ''); return; }
       if (s.kind === 'action') {
         put(type, function (block, generator) {
-          const code = guarded(s.modId, () => String(s.code(makeCtx(block, generator || gen, gen)) || ''), null);
+          let code = guarded(s.modId, () => String(s.code(makeCtx(block, generator || gen, gen)) || ''), null);
           if (code === null) return '/* MODブロックでエラー: ' + type + ' */\n';
           const ok = syntaxOk('stmt', code);
+          if (ok === true) code = guardLoops('stmt', code, s.modId, type);
           if (ok !== true) { report(type, s, '生成コードに構文エラーがあります（' + ok + '）'); return '/* MODブロックの構文エラーのため停止: ' + type + ' */\n'; }
           return 'try {\n' + code.replace(/^/gm, '  ') + '\n} catch (e) { console.error(' + JSON.stringify('[MODブロック ' + type + ']') + ', e); }\n';
         });
       } else {
         put(type, function (block, generator) {
           const dflt = defaultFor(s.output);
-          const expr = guarded(s.modId, () => String(s.code(makeCtx(block, generator || gen, gen))), null);
+          let expr = guarded(s.modId, () => String(s.code(makeCtx(block, generator || gen, gen))), null);
           if (expr === null) return [dflt, gen.ORDER_ATOMIC ?? 0];
           const ok = syntaxOk('expr', expr);
+          if (ok === true) expr = guardLoops('expr', expr, s.modId, type);
           if (ok !== true) { report(type, s, '生成した式に構文エラーがあります（' + ok + '）'); return [dflt, gen.ORDER_ATOMIC ?? 0]; }
           return ['(function () { try { return (' + expr + '); } catch (e) { console.error(' + JSON.stringify('[MODブロック ' + type + ']') + ', e); return ' + dflt + '; } })()', gen.ORDER_FUNCTION_CALL ?? gen.ORDER_ATOMIC ?? 0];
         });
@@ -254,9 +268,10 @@
   function wrapEvent(s, top, body) {
     const gen = typeof _mlcJsGen === 'function' ? _mlcJsGen() : null;
     const ctx = makeCtx(top, gen, gen, { body });
-    const code = guarded(s.modId, () => String(s.wrap(ctx) || ''), null);
+    let code = guarded(s.modId, () => String(s.wrap(ctx) || ''), null);
     if (code === null) return '/* MODイベントブロックでエラー: ' + top.type + ' */\n';
     const ok = syntaxOk('stmt', code);
+    if (ok === true) code = guardLoops('stmt', code, s.modId, top.type);
     if (ok !== true) { report(top.type, s, '生成コードに構文エラーがあります（' + ok + '）'); return '/* MODイベントブロックの構文エラーのため停止: ' + top.type + ' */\n'; }
     return code + '\n';
   }
@@ -268,7 +283,9 @@
     ws.getAllBlocks(false).forEach(b => { const s = BLOCKS[b.type]; if (s) used.add(s.modId || ''); });
     const out = [];
     used.forEach(id => (RUNTIMES[id] || []).forEach(c => out.push(c)));
-    return out.length ? '\n// ── MODブロックの補助コード ──\n' + out.join('\n') : '';
+    // ループの見張り役（loop_guard.js）は、MODブロックを使った作品にだけ同梱する
+    const prelude = used.size && window.mlcModLoopGuard ? window.mlcModLoopGuard.PRELUDE + '\n' : '';
+    return out.length || prelude ? '\n// ── MODブロックの補助コード ──\n' + prelude + out.join('\n') : '';
   }
 
   // ── コーディングタブの警告 ───────────────────────────────

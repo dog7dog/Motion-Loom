@@ -80,7 +80,15 @@
   const LOG_MAX = 200, ERR_LIMIT = 5, ERR_WINDOW = 10000;
   const SLOW_MS = 250;                 // コールバック1回がこれより長いと「遅い」と数える
   const LOG_RATE = 100;                // 1秒あたりに記録できるログ数（超えた分は捨てる）
-  function rec(modId) { return MODS[modId] || (MODS[modId] = { id: modId, strict: false, perms: new Set(), manifest: null, errors: [], suspended: false, reason: '', cleanups: [], logs: [] }); }
+  function rec(modId) { return MODS[modId] || (MODS[modId] = { id: modId, strict: false, perms: new Set(), manifest: null, errors: [], suspended: false, reason: '', cleanups: [], logs: [], declared: new Set(), limit: null }); }
+  // 権限を確認する対象か（宣言したMOD、または利用者が権限を絞った従来のMOD）
+  const restricted = m => m.strict || !!m.limit;
+  // 実際に使える権限 = 宣言した権限 ∩ 利用者が許可した権限（従来のMODは、利用者が許可した権限だけ）
+  function applyPerms(m) { m.perms = new Set(m.strict ? [...m.declared].filter(p => !m.limit || m.limit.has(p)) : (m.limit ? [...m.limit] : [])); }
+  // 利用者が許可した権限の保存（MOD一覧の「権限」から変える）
+  const GRANTS_KEY = 'wamModGrants';
+  const loadGrants = () => { try { const o = JSON.parse(localStorage.getItem(GRANTS_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } };
+  const saveGrants = o => { try { localStorage.setItem(GRANTS_KEY, JSON.stringify(o)); } catch (e) { /* noop */ } };
   function addLog(modId, level, msg) {
     const m = rec(modId);
     // ログの出しすぎ（無限ループなど）で画面やメモリを潰さないよう、1秒あたりの件数を絞る
@@ -107,6 +115,28 @@
     if (m.errors.length >= ERR_LIMIT) suspend(modId, 'エラーが短時間に' + ERR_LIMIT + '回続きました');
   }
   // MODのコールバックを守る。同期の例外・非同期の失敗（Promiseのreject）・極端に遅い処理を、MODごとに数える
+  // 購読の解除関数を預かる。権限が外されたら、その権限で作った購読をすぐ解除する
+  function pushCleanup(modId, off, perms) { const f = () => off(); f.perms = perms; rec(modId).cleanups.push(f); }
+  // MOD一覧の「権限」から呼ぶ。list = 許可する権限の配列、null で初期状態（宣言どおり／従来のMODは制限なし）
+  function setGrants(modId, list) {
+    const m = rec(modId), all = loadGrants();
+    const valid = Array.isArray(list) ? list.filter(x => PERM_LABELS[x]) : null;
+    const full = m.strict ? [...m.declared] : Object.keys(PERM_LABELS);
+    // すべて許可なら「制限なし」と同じなので、記録を消す
+    if (!valid || full.every(p => valid.includes(p))) { delete all[modId]; m.limit = null; } else { all[modId] = valid; m.limit = new Set(valid); }
+    saveGrants(all); applyPerms(m);
+    // 外した権限で作った購読は、すぐ解除する（UIの部品などは再読み込みで消える）
+    const keep = [];
+    m.cleanups.forEach(f => { if ((f.perms || []).some(p => !m.perms.has(p) && restricted(m))) { try { f(); } catch (e) { /* noop */ } } else keep.push(f); });
+    m.cleanups = keep;
+    addLog(modId, 'info', '権限を変更しました: ' + ([...m.perms].join(', ') || 'なし'));
+    return permInfo(modId);
+  }
+  function permInfo(modId) {
+    const m = rec(modId);
+    return { strict: m.strict, declared: m.strict ? [...m.declared] : Object.keys(PERM_LABELS), granted: m.strict || m.limit ? [...m.perms] : Object.keys(PERM_LABELS), restricted: restricted(m) && (!!m.limit) };
+  }
+
   const guard = (modId, fn, where) => function () {
     if (rec(modId).suspended) return undefined;
     const t0 = performance.now();
@@ -131,8 +161,11 @@
     || id.startsWith('mod_' + modId + '_') || id.startsWith('mod_' + modId + '.') || id.startsWith('mod_' + modId + ':'));
   function need(modId, perm, what) {
     const m = rec(modId);
-    if (!m.strict || !perm || m.perms.has(perm)) return;
-    const msg = 'この操作（' + what + '）には権限「' + perm + '」が必要です。mod.json の permissions に追加してください';
+    if (!restricted(m) || !perm || m.perms.has(perm)) return;
+    const msg = m.strict && m.declared.has(perm)
+      ? 'この操作（' + what + '）は、利用者が権限「' + perm + '」を許可していないため使えません（MOD一覧の「権限」で変えられます）'
+      : m.strict ? 'この操作（' + what + '）には権限「' + perm + '」が必要です。mod.json の permissions に追加してください'
+      : 'この操作（' + what + '）は、利用者が権限「' + perm + '」を許可していないため使えません（MOD一覧の「権限」で変えられます）';
     addLog(modId, 'error', msg);
     const e = new Error('MOD「' + modId + '」: ' + msg); e.name = 'ModPermissionError'; throw e;
   }
@@ -147,7 +180,7 @@
   // ── 読み取り専用の複製 ───────────────────────────────────
   // 「図形を読む」権限だけのMODに本物のオブジェクトを渡すと、書き換えられてしまう。
   // 書き込み権限のない（権限を宣言した）MODには、読んだ結果を複製して渡す。
-  const readOnly = modId => { const m = rec(modId); return m.strict && !m.perms.has('shapes.write'); };
+  const readOnly = modId => { const m = rec(modId); return restricted(m) && !m.perms.has('shapes.write'); };
   function snap(v, depth, seen) {
     if (v == null || typeof v !== 'object') return typeof v === 'function' ? undefined : v;
     if (typeof Node !== 'undefined' && v instanceof Node) return undefined;
@@ -201,7 +234,7 @@
             if (rec(modId).suspended) return undefined;
             if (prop === 'onChange' && typeof a[0] === 'function') a[0] = guard(modId, a[0], 'settings.onChange');
             const out = bound[prop](...a);
-            if (prop === 'onChange' && typeof out === 'function') rec(modId).cleanups.push(out);
+            if (prop === 'onChange' && typeof out === 'function') pushCleanup(modId, out, []);
             return out;
           };
         }
@@ -209,12 +242,12 @@
           const perm = NESTED_PERM[name] ? NESTED_PERM[name](prop) : null;
           if (name === 'physics' && prop === 'on') { need(modId, 'physics', 'physics.on'); need(modId, 'events', 'physics.on'); }
           else need(modId, perm, name + '.' + prop);
-          if (name === 'data' && rec(modId).strict && typeof a[0] === 'string' && a[0] !== modId && !rec(modId).perms.has('data.others')) need(modId, 'data.others', 'data.' + prop + '（他のMODのデータ）');
+          if (name === 'data' && restricted(rec(modId)) && typeof a[0] === 'string' && a[0] !== modId && !rec(modId).perms.has('data.others')) need(modId, 'data.others', 'data.' + prop + '（他のMODのデータ）');
           if (rec(modId).suspended) return undefined;
           if (name === 'physics' && prop === 'on' && typeof a[1] === 'function') a[1] = guard(modId, a[1], 'physics.on');
           if (name === 'data' && prop === 'registerMigration' && a[1] && typeof a[1].migrate === 'function') a[1] = { ...a[1], migrate: guard(modId, a[1].migrate, 'data.migrate') };
           const out = v.apply(t, a);
-          if (name === 'physics' && prop === 'on' && typeof out === 'function') rec(modId).cleanups.push(out);
+          if (name === 'physics' && prop === 'on' && typeof out === 'function') pushCleanup(modId, out, ['physics', 'events']);
           return name === 'scene' && SCENE_READ_FNS.has(prop) ? view(modId, out) : out;
         };
       }
@@ -252,7 +285,7 @@
             a[1] = function (ev) { return g.call(this, view(modId, ev)); };   // 書き込み権限のないMODには複製を渡す
           }
           const out = v.apply(t, a);
-          if (['on', 'once'].includes(prop) && typeof out === 'function') m.cleanups.push(out);
+          if (['on', 'once'].includes(prop) && typeof out === 'function') pushCleanup(modId, out, ['events']);
           return TOP_PERM[prop] === 'shapes.read' ? view(modId, out) : out;
         };
       }
@@ -285,6 +318,11 @@
   function checkManifest(manifest, installed) {
     const p = validatePermissions(manifest.permissions);
     if (p.error) return { ok: false, reason: p.error };
+    if (manifest.isolation != null) {
+      if (manifest.isolation !== 'sandbox') return { ok: false, reason: 'isolation は "sandbox" だけ指定できます' };
+      if (!p.strict) return { ok: false, reason: 'isolation: "sandbox" のMODは、使う操作を permissions で宣言してください' };
+      if (p.list.includes('network')) return { ok: false, reason: 'サンドボックスのMODは通信できないため、権限 network は使えません' };
+    }
     if (p.unknown.length) return { ok: false, reason: '未知の権限があります: ' + p.unknown.join(', ') + '（使える権限: ' + Object.keys(PERM_LABELS).join(', ') + '）' };
     if (manifest.apiVersion != null && !satisfies(API_VERSION, manifest.apiVersion)) {
       return { ok: false, reason: 'このMODは MOD API「' + manifest.apiVersion + '」を必要としますが、この本体のMOD APIは ' + API_VERSION + ' です' };
@@ -315,17 +353,19 @@
   function register(manifest) {
     const m = rec(manifest.id);
     const p = validatePermissions(manifest.permissions);
-    m.manifest = manifest; m.strict = !!p.strict; m.perms = new Set(p.list || []);
+    m.manifest = manifest; m.strict = !!p.strict; m.declared = new Set(p.list || []);
+    const g = loadGrants()[manifest.id]; m.limit = Array.isArray(g) ? new Set(g.filter(x => PERM_LABELS[x])) : null;
+    applyPerms(m);
     m.suspended = false; m.reason = ''; m.errors = [];
-    addLog(manifest.id, 'info', '読み込み開始（' + (m.strict ? '権限: ' + (p.list.join(', ') || 'なし') : '権限の宣言なし＝従来どおり全機能') + '）');
+    addLog(manifest.id, 'info', '読み込み開始（' + (m.strict ? '権限: ' + ([...m.perms].join(', ') || 'なし') : m.limit ? '権限の宣言なし。利用者が許可した権限: ' + ([...m.perms].join(', ') || 'なし') : '権限の宣言なし＝従来どおり全機能') + (m.strict && m.limit && m.perms.size < m.declared.size ? '。利用者が外した権限: ' + [...m.declared].filter(x => !m.perms.has(x)).join(', ') : '') + '）');
     return m;
   }
 
   // 公開（本体・loader用の内部入口と、MOD向けの参照API）
   real._modLog = addLog;
   real._modError = report;
-  real.getModInfo = id => { const m = MODS[id]; return m ? { id, strict: m.strict, permissions: [...m.perms], suspended: m.suspended, reason: m.reason, errorCount: m.errors.length, logCount: m.logs.length } : null; };
+  real.getModInfo = id => { const m = MODS[id]; return m ? { id, strict: m.strict, permissions: [...m.perms], declaredPermissions: [...m.declared], restricted: restricted(m), suspended: m.suspended, reason: m.reason, errorCount: m.errors.length, logCount: m.logs.length } : null; };
   real.getModLogs = id => (MODS[id] ? MODS[id].logs.map(x => ({ ...x })) : []);
   real.listMods = () => Object.keys(MODS);
-  window.mlcModGuard = { API_VERSION, PERM_LABELS, satisfies, checkManifest, sortByDependencies, dependentsOf, register, runAsMod, scopedApi, info: id => MODS[id] || null, normalizeDeps, suspend, report };
+  window.mlcModGuard = { API_VERSION, PERM_LABELS, satisfies, checkManifest, sortByDependencies, dependentsOf, register, runAsMod, scopedApi, info: id => MODS[id] || null, normalizeDeps, suspend, report, setGrants, permInfo, addCleanup: (id, fn) => pushCleanup(id, fn, []), compareVersions: (a, b) => { const x = parseV(a), y = parseV(b); return x && y ? Math.sign(cmp([x[0], x[1] || 0, x[2] || 0], [y[0], y[1] || 0, y[2] || 0])) : null; } };
 })();

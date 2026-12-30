@@ -13,6 +13,8 @@ function snapshot() {
     pageViewHeight,
     layers: layers.map(l => ({ ...l })),
     activeLayerId,
+    // MODが作品に保存したデータ（api.data）。図形と一緒に元に戻る／やり直せる
+    modData: typeof mlcModDataExport === 'function' ? mlcModDataExport() : undefined,
   });
 }
 
@@ -41,6 +43,7 @@ function restore(data) {
     layers.push(...state.layers);
   }
   if (state.activeLayerId) activeLayerId = state.activeLayerId;
+  if (typeof mlcModDataImport === 'function') mlcModDataImport(state.modData || {}, { source: 'undo' });
 
   syncAll();
 }

@@ -122,6 +122,14 @@ if a required MOD is missing.
 
 Put [mod-api.d.ts](../mod-api.d.ts) in your MOD's folder to get `AnimationApp.` completion and type checking in editors such as VS Code (even in plain JavaScript, by writing `// @ts-check` and `/// <reference path="mod-api.d.ts" />` at the top of the file).
 
+## Safety and distribution features
+
+- **Sandbox MODs** (`"isolation": "sandbox"` in `mod.json`): run isolated from the screen, storage, and networking.
+- **Signing** (`tools/mod-sign.mjs`), checksums, and update checks (`updateUrl`).
+- **Revoking permissions**: users can later turn off permissions from the MOD list.
+
+See "Revoking permissions later", "Distribution: checksums, signatures, and updates", and "Sandbox MODs (isolation)" in [MOD_API_REFERENCE.md](./MOD_API_REFERENCE.md) for details.
+
 ## Detailed reference
 
 - [MOD_API_REFERENCE.md](./MOD_API_REFERENCE.md) — Specification of every API

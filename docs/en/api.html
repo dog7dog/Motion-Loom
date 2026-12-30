@@ -52,6 +52,9 @@
         <a class="sub" href="#api-getAsset">getAsset</a>
         <a class="sub" href="#api-blocks">blocks (custom blocks)</a>
         <a class="sub" href="#api-guard">Permissions, namespaces, logs, dependencies</a>
+        <a class="sub" href="#api-revoke">Revoking permissions</a>
+        <a class="sub" href="#api-distribution">Distribution (signing, updates)</a>
+        <a class="sub" href="#api-sandbox">Sandbox MODs</a>
         <a class="sub" href="#api-events">on / off / once (events)</a>
         <a class="sub" href="#api-data">data (MOD data)</a>
         <a class="sub" href="#api-settings">settings (MOD settings)</a>
@@ -123,6 +126,8 @@
             <tr><td><code>apiVersion</code></td><td>string</td><td>(Optional) The range of MOD API versions required (e.g. <code>&gt;=1.2</code>). See <a href="#api-guard">Permissions, namespaces, logs, dependencies</a> for details</td></tr>
             <tr><td><code>permissions</code></td><td>string[]</td><td>(Optional) Declaration of the operations used. Only for MODs that include it, undeclared operations are blocked (this is not a sandbox). See <a href="#api-guard">here</a> for details</td></tr>
             <tr><td><code>dependencies</code></td><td>object / string[]</td><td>(Optional) IDs and version ranges of the MODs this one depends on (e.g. <code>{ "base_mod": "^1.0" }</code>). See <a href="#api-guard">here</a> for details</td></tr>
+            <tr><td><code>isolation</code></td><td>string</td><td>(Optional) Write <code>"sandbox"</code> to run the MOD in a place isolated from the app (<code>permissions</code> is required). See <a href="#api-sandbox">Sandbox MODs</a> for details</td></tr>
+            <tr><td><code>updateUrl</code></td><td>string</td><td>(Optional) Where to check for updates (https). It is queried only when the user presses "Check for updates" in the MOD list. See <a href="#api-distribution">Distribution</a> for details</td></tr>
           </tbody>
         </table>
 
@@ -212,6 +217,9 @@
           <a href="#api-getAsset">getAsset</a>
           <a href="#api-blocks">blocks</a>
           <a href="#api-guard">Permissions / dependencies</a>
+          <a href="#api-revoke">Revoking permissions</a>
+          <a href="#api-distribution">Distribution</a>
+          <a href="#api-sandbox">Sandbox</a>
           <a href="#api-events">on / off / once</a>
           <a href="#api-data">data</a>
           <a href="#api-settings">settings</a>
@@ -591,6 +599,7 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["when the app is 
           <li>MOD blocks that are not connected to any event do not run.</li>
         </ul>
         <div class="note"><strong>Cooperation between MODs:</strong> If you use the <strong>same type name</strong> for a value block's <code>output</code> and a socket's <code>check</code>, you can connect another MOD's blocks (different types will not connect). With <code>api.blocks.list({ modId, kind, category })</code> / <code>get(type)</code> / <code>listCategories()</code> / <code>onRegister(fn)</code> you can inspect other MODs' blocks or wait for their registration. Give <code>type</code> a name that does not overlap with others (<code>mod_&lt;MOD name&gt;_…</code> is recommended; it will not be registered if it overlaps with an existing block or another MOD).</div>
+        <p><strong>Loop runaway guard:</strong> If the JS produced by a block's <code>code</code> / <code>wrap</code> / <code>runtime</code> contains <code>while (…)</code> or <code>for (a; b; c)</code>, the app automatically inserts a watchdog (<code>__modLp</code>) into the loop condition (this applies to both the preview and the exported HTML). If the same loop, which contains no <code>await</code>, keeps running for <strong>3 seconds or more</strong>, it throws an exception and stops (a loop that contains <code>await</code> is recounted each time it yields, so it is not stopped). <code>for…of</code> / <code>for…in</code>, recursion, <code>forEach</code>, and <code>setInterval</code> are not covered. If the code cannot be parsed, the original code is used without protection and a warning is written to the log.</p>
       </section>
 
       <section id="api-guard">
@@ -609,6 +618,8 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["when the app is 
           <tbody>
             <tr><td><code>apiVersion</code></td><td>The range of MOD API versions required (<code>api.apiVersion</code>, currently <code>1.3.0</code>). A MOD that does not satisfy it cannot be installed, and at startup it is stopped with a reason. Ranges can be <code>*</code> <code>1.2</code> <code>^1.0</code> <code>~1.2</code> <code>&gt;=1.0 &lt;2</code>, and so on</td></tr>
             <tr><td><code>permissions</code></td><td>Declaration of the operations used. <strong>Only for MODs that include it</strong>, undeclared operations are stopped (<code>ModPermissionError</code>) and id namespaces are also checked. MODs that omit it keep all features as before (no checks)</td></tr>
+            <tr><td><code>isolation</code></td><td>Write <code>"sandbox"</code> to run the MOD in a place isolated from the app (<code>permissions</code> is required; <code>network</code> cannot be used). See "<a href="#api-sandbox">Sandbox MODs</a>"</td></tr>
+            <tr><td><code>updateUrl</code></td><td>Where to check for updates (https). It is queried only when the user presses "Check for updates" in the MOD list. See "<a href="#api-distribution">Distribution</a>"</td></tr>
             <tr><td><code>dependencies</code></td><td>IDs and version ranges of the MODs it depends on (<code>{ "base_mod": "^1.0" }</code>, or <code>["base_mod"]</code>). A MOD whose dependency is missing or does not match cannot be installed, and at startup the dependency is run first. When uninstalling a dependency, the MODs that depend on it are shown</td></tr>
           </tbody>
         </table>
@@ -643,6 +654,83 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["when the app is 
         <p><strong>Only while</strong> a MOD's <code>main.js</code> is running, <code>window.AnimationApp</code> is a gateway dedicated to that MOD (<code>api.modId</code> and <code>api.log</code> are added). Hold it as <code>const api = window.AnimationApp;</code> at the top of <code>main.js</code> The name <strong><code>AnimationApp</code> itself</strong> inside your code is also fixed to that MOD's gateway, so even if you write <code>AnimationApp.xxx</code> after a <code>setTimeout</code> or an <code>await</code>, permissions, logging and error isolation still apply (<code>const AnimationApp = window.AnimationApp;</code> also works). However, if you explicitly read <code>window.AnimationApp</code> after <code>main.js</code> has finished, you get the real one that bypasses the gateway.</p>
       </section>
 
+      <section id="api-revoke">
+        <h4 class="api-cat">Safety and operation</h4>
+        <h3>Revoking permissions later</h3>
+        <p>From the "Permissions" button in the MOD list, the <strong>user can later</strong> turn off permissions a MOD may use (for a MOD that declares them, from within the declared permissions; for a legacy MOD without <code>permissions</code>, from the full set).</p>
+        <ul>
+          <li>An operation that needs a revoked permission is stopped with <code>ModPermissionError</code> when used (the log records "the user has not allowed the permission").</li>
+          <li>Revoking <code>events</code> / <code>physics</code> <strong>immediately unsubscribes</strong> that MOD's subscriptions. Buttons and the like it added to the screen disappear on reload.</li>
+          <li>A legacy MOD is treated as "permissions are checked" from the moment a permission is revoked, and shape reads become copies (when <code>shapes.write</code> is revoked). Namespace checks apply only to MODs that declare permissions.</li>
+          <li>The setting is stored in the user's browser, per MOD. "Reset to defaults" or allowing everything restores it.</li>
+          <li>In <code>api.getModInfo(modId)</code>, <code>permissions</code> is the set of permissions currently usable (revoked ones excluded), and <code>declaredPermissions</code> is the set the MOD declared.</li>
+        </ul>
+      </section>
+
+      <section id="api-distribution">
+        <h4 class="api-cat">Safety and operation</h4>
+        <h3>Distribution: checksums, signatures, and updates</h3>
+        <p><strong>Confirmation at install time:</strong> When you install a MOD that matches any of the following, its contents are shown for confirmation.</p>
+        <ul>
+          <li>It declares permissions (<code>permissions</code>), it has a signature, it has <code>isolation: "sandbox"</code>, or a MOD with the same id is already installed (an update).</li>
+        </ul>
+        <p>The confirmation shows the MOD's name and version, its permissions, <strong>what the update does</strong> (<code>ver 1.0.0 → ver 1.1.0 (newer version)</code> / same version / reverting to an older version), the signature status, and the ZIP's <strong>SHA-256</strong>. You can compare the SHA-256 with the value the distributor publishes. A MOD that is installed for the first time with neither a signature nor a permission declaration is installed without confirmation, as before.</p>
+        <h3>Signature (optional)</h3>
+        <p>ECDSA (P-256 / secp256r1) + SHA-256. Put <code>signature.json</code> at the root of the ZIP (next to <code>mod.json</code>).</p>
+        <pre><code>{ "format": 1, "alg": "ECDSA-P256-SHA256", "publisher": "Publisher name",
+  "publicKey": "Public key (base64 of SPKI DER)", "signature": "Signature (base64 of the 64-byte r‖s)" }</code></pre>
+        <p>What is signed is the following string (UTF-8). It lets you confirm that all the MOD's files, its id, and its publisher belong to the key's owner. Changing even one character makes it invalid.</p>
+        <pre><code>WAM-MOD-SIGNATURE-1
+id: &lt;id in mod.json&gt;
+publisher: &lt;publisher name&gt;
+&lt;SHA-256 of each file (hex)&gt;  &lt;relative path inside the ZIP&gt;      &lt;- in ascending path order; excluding signature.json, __MACOSX, and files starting with "."</code></pre>
+        <ul>
+          <li><strong>If the signature is invalid</strong> (contents tampered with, public key swapped, corrupted signature), installation is stopped. A MOD without a signature can still be installed, as before.</li>
+          <li><strong>Who owns the key</strong> cannot be told from the signature alone. Compare the "key fingerprint" in the confirmation dialog with the value the distributor publishes. For a publisher you see for the first time, ticking the checkbox remembers it as a <strong>trusted publisher</strong>.</li>
+          <li><strong>Update protection:</strong> If the previous version had a signature but this one does not, or the key differs from the previous version, a warning is shown and you are asked to confirm (against impersonation and takeover). A warning is also shown when reverting to an older version.</li>
+          <li>"Info" in the MOD list shows the checksum, signature, fingerprint, and install date and time (you can also remove trust in a publisher there).</li>
+          <li>Signing and verification use the browser's <code>crypto.subtle</code>. In environments where it is unavailable (for example, when the page is opened over http), checksums and signatures cannot be checked.</li>
+        </ul>
+        <h3>Signing tool</h3>
+        <p><code>tools/mod-sign.mjs</code> (requires Node.js 18 or later and <code>npm i jszip</code>):</p>
+        <pre><code>node tools/mod-sign.mjs keygen mykey                                  # mykey.private.pem (private key; never hand it out) and mykey.public.json (safe to publish)
+node tools/mod-sign.mjs sign my_mod/ --key mykey.private.pem --publisher "Your name"   # signs a folder or .zip and creates my_mod.zip
+node tools/mod-sign.mjs verify my_mod.zip                             # verifies the signature and the key fingerprint
+node tools/mod-sign.mjs hash my_mod.zip                               # SHA-256 of the ZIP (to put on the distribution page)</code></pre>
+        <h3>Checking for updates</h3>
+        <p>If you write <code>"updateUrl": "https://…/latest.json"</code> in <code>mod.json</code>, a "Check for updates" button appears in the MOD list. Only when the user presses it and confirms the URL it will query, the app reads <code>{ "version": "1.2.0", "url": "https://…/my_mod.zip", "notes": "What changed", "sha256": "…" }</code> (https only, no cookies or Referer sent, aborted after 8 seconds). <strong>It never checks automatically.</strong> If a newer version exists, the download location and SHA-256 are shown; download the ZIP yourself and install it again (the confirmation at install time lets you compare the checksum). The server must allow CORS.</p>
+      </section>
+
+      <section id="api-sandbox">
+        <h4 class="api-cat">Safety and operation</h4>
+        <h3>Sandbox MODs (isolation)</h3>
+        <p>A MOD whose <code>mod.json</code> has <code>"isolation": "sandbox"</code> and <code>"permissions": [...]</code> runs in a <strong>separate place</strong> from the app's page. A normal MOD runs with the same privileges as the app, so permission checks only take effect at the "MOD API entry point" (it can touch <code>window</code> and <code>document</code> directly). A sandbox MOD is isolated by browser mechanisms.</p>
+        <pre><code>App page ──(postMessage)── isolated iframe (sandbox="allow-scripts", CSP that forbids networking)
+                             └─ Worker … the MOD's code runs here</code></pre>
+        <table class="api-table">
+          <thead><tr><th>Item</th><th>Sandbox MOD</th></tr></thead>
+          <tbody>
+            <tr><td>The screen (<code>window</code> / <code>document</code>), <code>localStorage</code>, the app's variables</td><td><strong>Cannot be touched</strong> (they do not exist inside a Worker; the iframe's origin is <code>null</code>)</td></tr>
+            <tr><td>Networking (<code>fetch</code> / XHR / WebSocket / <code>importScripts</code>)</td><td><strong>Blocked by the browser</strong> (CSP <code>default-src 'none'</code>). The <code>network</code> permission cannot be used</td></tr>
+            <tr><td><code>eval</code> / <code>new Function</code></td><td>Not available</td></tr>
+            <tr><td>Infinite loops</td><td>Only the Worker freezes. If it does not respond for <strong>5 seconds</strong>, the app stops the whole Worker (the MOD list shows "Stopped" with the reason)</td></tr>
+            <tr><td>MOD API calls</td><td>Only those that pass the allowlist and permission checks. <strong>Every return value is a Promise</strong> and a copy is returned (you cannot hold the real object)</td></tr>
+            <tr><td>Messages per second</td><td>Up to 3000 (stopped if exceeded)</td></tr>
+          </tbody>
+        </table>
+        <p><strong>Available API:</strong> <code>on</code> / <code>once</code> (the return value is a function that unsubscribes), <code>toast</code> / <code>setStatus</code> / <code>redraw</code>, reading and writing shapes and layers (<code>getSelected</code> <code>getLayers</code> <code>getObjectsBy*</code> <code>getSceneSnapshot</code> <code>addShape</code> <code>addObject</code> <code>updateObject</code> <code>removeObject</code> <code>setSelectedPatch</code> <code>createLayer</code>, and others), <code>scene.*</code> / <code>physics.*</code> / <code>data.*</code> / <code>settings.*</code> / <code>dialog.*</code>, <code>registerFileMenuItem</code> (only the text of <code>{ id, label, icon, onClick }</code>; the id must start with the MOD name), <code>log.*</code>, and <code>modId</code> / <code>apiVersion</code> / <code>eventTypes</code>.</p>
+        <p><strong>Unavailable API:</strong> anything that draws on the screen or passes DOM (<code>registerUI</code> <code>registerTool</code> <code>registerBrush</code> <code>registerShapeType</code> <code>registerThreeRenderer</code> <code>getUIArea</code> <code>getAsset</code>), <code>blocks.*</code> and <code>registerTriggerBlock</code> / <code>registerActionBlock</code>, and <code>libraries.*</code>. Calling them is rejected with <code>ModSandboxUnsupported</code>. <code>style</code> and <code>assets</code> cannot be bundled (they are not loaded).</p>
+        <pre><code>// main.js (runs inside the Worker; writing window.AnimationApp refers to the same thing)
+const id = AnimationApp.modId;
+AnimationApp.on('shapeAdd', async e =&gt; {
+  const n = ((await AnimationApp.data.get(id, 'count')) || 0) + 1;
+  await AnimationApp.data.set(id, 'count', n);
+  AnimationApp.toast('ti-plus', 'Shape number ' + n);
+});
+AnimationApp.registerFileMenuItem({ id: id + '_reset', label: 'Reset count', icon: 'ti-refresh', onClick: () =&gt; AnimationApp.data.set(id, 'count', 0) });</code></pre>
+        <div class="note"><strong>How safe is it:</strong> It is isolated from the screen, storage, networking, and the app's variables, but this is a protection built on browser mechanisms, not "absolutely safe". For example, browsers have communication channels that a CSP cannot block, such as WebRTC. The basic rule is not to install MODs you do not trust. Only a "sandbox MOD" is isolated; a legacy MOD without <code>isolation</code> runs in the same place as the app, as before.</div>
+      </section>
+
       <section id="api-events">
         <h4 class="api-cat">Lifecycle</h4>
         <h3>on / off / once — lifecycle events</h3>
@@ -664,6 +752,7 @@ api.eventTypes;                         // List of available event names</code><
             <tr><td><code>previewStart</code> / <code>previewStop</code></td><td>Entered / left the Canvas tab (preview)</td><td>—</td></tr>
             <tr><td><code>exportStart</code> / <code>exportEnd</code></td><td>HTML export started / finished</td><td><code>format</code>; <code>exportEnd</code> has <code>ok</code> (<code>name</code> on success, <code>error</code> on failure)</td></tr>
             <tr><td><code>modEnable</code> / <code>modDisable</code></td><td>A MOD was enabled, disabled, or uninstalled</td><td><code>id</code>, <code>reason</code> (<code>toggle</code> / <code>uninstall</code>)</td></tr>
+            <tr><td><code>dataChange</code></td><td>The contents of <code>api.data</code> changed (<code>set</code> / <code>setAll</code> / <code>remove</code> / <code>clear</code>, undo / redo)</td><td><code>modId</code>, <code>key</code> (<code>null</code> when several keys changed at once), <code>source</code> (<code>set</code> / <code>setAll</code> / <code>remove</code> / <code>clear</code> / <code>undo</code>)</td></tr>
           </tbody>
         </table>
         <p>Shape and selection events are delivered by diffing against the previous state on every redraw (decided once per frame). Changes from Undo/Redo and from other MODs are also delivered. <strong>In works with a very large number of shapes, things get slightly heavier while subscribed.</strong> Right after a work is loaded or newly created, the existing shapes are not reported in bulk as "added" (only <code>projectLoad</code> / <code>projectNew</code> are delivered).</p>
@@ -696,7 +785,7 @@ api.data.registerMigration("my_mod", {
           </tbody>
         </table>
         <p>Even if opened in an environment without the MOD installed, the data is kept rather than discarded, and remains as-is after re-saving. A MOD that has stored data is treated as a "required MOD", and a warning appears when the work is opened without it. Old files without <code>modData</code> can still be opened as they are. Broken entries are ignored. Creating a new work empties it.</p>
-        <div class="note">MOD data is <strong>not subject to Undo/Redo</strong> (it is saved separately from shapes). Calling <code>set</code> marks the work as "unsaved".</div>
+        <div class="note">MOD data is <strong>covered by Undo/Redo</strong>. <code>set</code> / <code>setAll</code> / <code>remove</code> / <code>clear</code> can be undone with ⌘Z and redone, just like shape changes. Consecutive changes to the same key (such as dragging a slider) are merged into one step. Called inside <code>api.scene.transaction(fn)</code>, they become <strong>a single Undo step</strong> together with the shape changes. For values you do not want undone, such as a MOD's internal state, pass <code>{ undo: false }</code> as the last argument (<code>api.data.set(modId, key, value, { undo: false })</code>). A <code>set</code> that does not change the value does nothing. <code>dataChange</code> (<code>source: 'undo'</code>) is also delivered after an undo / redo, so update any values your MOD's UI mirrors there. Calling <code>set</code> marks the work as "unsaved".</div>
       </section>
 
       <section id="api-settings">

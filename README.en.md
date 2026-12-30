@@ -428,6 +428,11 @@ No sample MODs are bundled. See the MOD SDK below for how to make one.
 - **scene.\*** — Find, bulk-update, duplicate, and group shapes and layers, with a single Undo step for a whole batch (`transaction`)
 - **blocks.\*** — Add your own categories and blocks (actions, values, conditions, events) with JS generation
 - **log.\*** / `mod.json` `permissions` `dependencies` `apiVersion` — MOD-specific logs, declared permissions (not a sandbox), dependent MODs, and API version
+- **Revocable permissions** — Users can later turn off a MOD's permissions from the MOD list (revoking `events` / `physics` also unsubscribes immediately)
+- **Undo for data** — Changes to `api.data` can be undone with ⌘Z (one Undo step together with `scene.transaction`, with a `dataChange` event)
+- **Signing, checksums, and update checks** — ECDSA (P-256) + SHA-256 signatures (`tools/mod-sign.mjs`), SHA-256 shown at install time, and update checks through `updateUrl`
+- **Loop guard for MOD blocks** — A `while` / `for` produced by a MOD block that runs for 3 seconds or more is stopped, in the preview and in exported HTML too
+- **Sandbox MODs** — Write `isolation: "sandbox"` in `mod.json` to run the MOD isolated from the screen, storage, and networking
 - libraries.load() / libraries.declare() / libraries.get() / libraries.has() / libraries.list() (register and use external libraries)
 
 ---
@@ -470,6 +475,11 @@ node mod-blocks.mjs chromium            # MOD API: custom blocks, JS generation,
 node mod-guard.mjs chromium             # MOD: permissions, namespaces, error isolation, logs, dependencies
 node mod-ui-api.mjs chromium            # MOD: fixed gateway, settings, dialog
 node mod-dts.mjs chromium               # MOD API type definitions (docs/mod-api.d.ts) vs the runtime API
+node mod-data-undo.mjs chromium         # MOD data: Undo/Redo and dataChange
+node mod-perm-revoke.mjs chromium       # revoking permissions later
+node mod-loop-guard.mjs chromium        # loop protection for MOD blocks
+node mod-signing.mjs chromium           # checksum, signatures and update check
+node mod-sandbox.mjs chromium           # sandbox MODs (isolation, blocked network, hang stop)
 node mod-hardening.mjs chromium         # MOD: overwrite protection, async errors, slow calls, log rate, read-only copies
 node phys-lab.mjs chromium             # physics stability (tunneling, stacking, many bodies, leaks, etc.)
 node phys-perf.mjs <app location> out.json chromium   # physics performance measurement (chrome can also be given as the engine)

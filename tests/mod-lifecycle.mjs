@@ -34,7 +34,7 @@ await test('イベント: on/off/once と未対応イベント、例外の隔離
   });
   assert.deepEqual(r.first, ['a', 'once', 'a'], '例外が出ても他のハンドラーは動き、once は1回だけ');
   assert.deepEqual(r.after, []);
-  assert.equal(r.bad, 'function'); assert.equal(r.types, 13);
+  assert.equal(r.bad, 'function'); assert.equal(r.types, 14);
 });
 
 await test('イベント: projectLoad / projectNew / projectSave', async () => {

@@ -52,6 +52,9 @@
         <a class="sub" href="#api-getAsset">getAsset</a>
         <a class="sub" href="#api-blocks">blocks（独自ブロック）</a>
         <a class="sub" href="#api-guard">権限・名前空間・ログ・依存</a>
+        <a class="sub" href="#api-revoke">権限をあとから外す</a>
+        <a class="sub" href="#api-distribution">配布（署名・更新）</a>
+        <a class="sub" href="#api-sandbox">サンドボックスMOD</a>
         <a class="sub" href="#api-events">on / off / once（イベント）</a>
         <a class="sub" href="#api-data">data（MODデータ）</a>
         <a class="sub" href="#api-settings">settings（MODの設定）</a>
@@ -123,6 +126,8 @@
             <tr><td><code>apiVersion</code></td><td>string</td><td>（省略可）必要な MOD API のバージョン範囲（例: <code>&gt;=1.2</code>）。詳細は <a href="#api-guard">権限・名前空間・ログ・依存</a></td></tr>
             <tr><td><code>permissions</code></td><td>string[]</td><td>（省略可）使う操作の宣言。書いたMODだけ、宣言のない操作が止まる（サンドボックスではない）。詳細は <a href="#api-guard">こちら</a></td></tr>
             <tr><td><code>dependencies</code></td><td>object / string[]</td><td>（省略可）依存するMODのidとバージョン範囲（例: <code>{ "base_mod": "^1.0" }</code>）。詳細は <a href="#api-guard">こちら</a></td></tr>
+            <tr><td><code>isolation</code></td><td>string</td><td>（省略可）<code>"sandbox"</code> を書くと、本体から隔離された場所で動く（<code>permissions</code> が必須）。詳細は <a href="#api-sandbox">サンドボックスMOD</a></td></tr>
+            <tr><td><code>updateUrl</code></td><td>string</td><td>（省略可）更新の確認先（https）。MOD一覧の「更新を確認」で、利用者が押したときだけ問い合わせる。詳細は <a href="#api-distribution">配布</a></td></tr>
           </tbody>
         </table>
 
@@ -212,6 +217,9 @@
           <a href="#api-getAsset">getAsset</a>
           <a href="#api-blocks">blocks</a>
           <a href="#api-guard">権限・依存</a>
+          <a href="#api-revoke">権限の取り消し</a>
+          <a href="#api-distribution">配布</a>
+          <a href="#api-sandbox">サンドボックス</a>
           <a href="#api-events">on / off / once</a>
           <a href="#api-data">data</a>
           <a href="#api-settings">settings</a>
@@ -591,6 +599,7 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["アプリの準�
           <li>どのイベントにもつながっていないMODブロックは、動きません。</li>
         </ul>
         <div class="note"><strong>MOD間の連携:</strong> 値ブロックの <code>output</code> と、穴の <code>check</code> に<strong>同じ型名</strong>を使えば、別のMODのブロックをつなげられます（型が違えばつながりません）。<code>api.blocks.list({ modId, kind, category })</code> / <code>get(type)</code> / <code>listCategories()</code> / <code>onRegister(fn)</code> で他のMODのブロックを調べたり、登録を待ったりできます。<code>type</code> は他と重ならない名前に（<code>mod_&lt;MOD名&gt;_…</code> を推奨。既存のブロックや他のMODと重なると登録されません）。</div>
+        <p><strong>ループの暴走止め:</strong> ブロックの <code>code</code> / <code>wrap</code> / <code>runtime</code> が出すJSに <code>while (…)</code> や <code>for (a; b; c)</code> があると、本体が条件に見張り役（<code>__modLp</code>）を自動で差し込みます（プレビューにも、書き出したHTMLにも入ります）。<code>await</code> を含まない同じループが<strong>3秒以上</strong>回り続けると、例外を投げて止めます（<code>await</code> を含むループは、譲るたびに数え直すので止まりません）。<code>for…of</code> / <code>for…in</code>、再帰、<code>forEach</code>、<code>setInterval</code> は対象外です。コードを解析できないときは、保護なしで元のコードを使い、ログに警告を残します。</p>
       </section>
 
       <section id="api-guard">
@@ -609,6 +618,8 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["アプリの準�
           <tbody>
             <tr><td><code>apiVersion</code></td><td>必要な MOD API のバージョン範囲（<code>api.apiVersion</code>、いまは <code>1.3.0</code>）。満たさないMODは入れられず、起動時は理由つきで止まる。範囲は <code>*</code> <code>1.2</code> <code>^1.0</code> <code>~1.2</code> <code>&gt;=1.0 &lt;2</code> など</td></tr>
             <tr><td><code>permissions</code></td><td>使う操作の宣言。<strong>書いたMODだけ</strong>、宣言のない操作が止まり（<code>ModPermissionError</code>）、idの名前空間も確認される。書かないMODは従来どおり全機能（確認はしない）</td></tr>
+            <tr><td><code>isolation</code></td><td><code>"sandbox"</code> を書くと、本体から隔離された場所で動く（<code>permissions</code> が必須。<code>network</code> は使えない）。詳しくは「<a href="#api-sandbox">サンドボックスMOD</a>」</td></tr>
+            <tr><td><code>updateUrl</code></td><td>更新の確認先（https）。MOD一覧の「更新を確認」で、利用者が押したときだけ問い合わせる。詳しくは「<a href="#api-distribution">配布</a>」</td></tr>
             <tr><td><code>dependencies</code></td><td>依存するMODのidとバージョン範囲（<code>{ "base_mod": "^1.0" }</code>、または <code>["base_mod"]</code>）。依存先が無い・合わないMODは入れられず、起動時は依存先を先に動かす。依存先をアンインストールするときは、依存するMODを知らせる</td></tr>
           </tbody>
         </table>
@@ -643,6 +654,83 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["アプリの準�
         <p>MODの <code>main.js</code> を実行している<strong>間だけ</strong>、<code>window.AnimationApp</code> はそのMOD専用の窓口になります（<code>api.modId</code> と <code>api.log</code> が増える）。<code>main.js</code> の先頭で <code>const api = window.AnimationApp;</code> として持っておいてください。また、コードの中の <strong><code>AnimationApp</code> という名前そのもの</strong>もそのMODの窓口に固定されるので、<code>setTimeout</code> や <code>await</code> のあとで <code>AnimationApp.xxx</code> と書いても権限・ログ・エラー隔離が効きます（<code>const AnimationApp = window.AnimationApp;</code> と書いても動きます）。ただし <code>window.AnimationApp</code> と明示して、<code>main.js</code> の終了後に読むと、窓口を通らない本物が返ります。</p>
       </section>
 
+      <section id="api-revoke">
+        <h4 class="api-cat">安全・運用</h4>
+        <h3>権限をあとから外す</h3>
+        <p>MOD一覧の「権限」ボタンから、MODが使える権限を<strong>利用者があとから</strong>外せます（宣言したMODは、宣言した権限の中から。<code>permissions</code> を書かない従来のMODは、全部の中から）。</p>
+        <ul>
+          <li>外した権限が必要な操作は、使うと <code>ModPermissionError</code> で止まります（ログに「利用者が権限を許可していない」と残ります）。</li>
+          <li><code>events</code> / <code>physics</code> を外すと、そのMODの購読は<strong>すぐ解除</strong>されます。画面に足したボタンなどは、再読み込みで消えます。</li>
+          <li>従来のMODは、権限を外した時点から「権限を確認する」扱いになり、図形の読み取りは複製になります（<code>shapes.write</code> を外したとき）。名前空間の確認は、宣言したMODだけです。</li>
+          <li>設定は利用者のブラウザに、MODごとに保存されます。「初期状態に戻す」か、すべて許可すると、元に戻ります。</li>
+          <li><code>api.getModInfo(modId)</code> の <code>permissions</code> は、いま使える権限（外したものを除く）、<code>declaredPermissions</code> は宣言した権限です。</li>
+        </ul>
+      </section>
+
+      <section id="api-distribution">
+        <h4 class="api-cat">安全・運用</h4>
+        <h3>配布: チェックサム・署名・更新</h3>
+        <p><strong>インストール時の確認:</strong> 次のどれかに当てはまるMODを入れるとき、内容を見せて確認します。</p>
+        <ul>
+          <li>権限を宣言している（<code>permissions</code>）、署名がある、<code>isolation: "sandbox"</code>、すでに同じ id が入っている（更新）。</li>
+        </ul>
+        <p>確認には、MODの名前・版、権限、<strong>更新の内容</strong>（<code>ver 1.0.0 → ver 1.1.0（新しい版）</code> / 同じ版 / 古い版に戻ります）、署名の状態、ZIPの <strong>SHA-256</strong> が出ます。SHA-256 は、配布元が公開した値と見比べられます。署名も権限の宣言もなく、初めて入れるMODは、これまでどおり確認なしで入ります。</p>
+        <h3>署名（任意）</h3>
+        <p>ECDSA（P-256 / secp256r1）＋ SHA-256。ZIPのルート（<code>mod.json</code> と同じ場所）に <code>signature.json</code> を置きます。</p>
+        <pre><code>{ "format": 1, "alg": "ECDSA-P256-SHA256", "publisher": "発行元の名前",
+  "publicKey": "公開鍵（SPKI DER の base64）", "signature": "署名（r‖s の64バイトの base64）" }</code></pre>
+        <p>署名するのは、次の文字列（UTF-8）です。MODの全ファイルと id と発行元が、鍵の持ち主のものだと確かめられます。1文字でも変わると不正になります。</p>
+        <pre><code>WAM-MOD-SIGNATURE-1
+id: &lt;mod.json の id&gt;
+publisher: &lt;発行元の名前&gt;
+&lt;各ファイルの SHA-256（16進）&gt;  &lt;ZIP内の相対パス&gt;      ← パスの昇順。signature.json・__MACOSX・「.」で始まるファイルは除く</code></pre>
+        <ul>
+          <li><strong>署名が不正なとき</strong>（中身の書き換え・公開鍵の差し替え・壊れた署名）は、インストールを止めます。署名がないMODは、これまでどおり入れられます。</li>
+          <li><strong>鍵の持ち主が誰か</strong>は、署名だけでは分かりません。確認ダイアログの「鍵の指紋」を、配布元が公開している値と見比べてください。初めて見る発行元は、チェックを入れると<strong>信頼する発行元</strong>として覚えます。</li>
+          <li><strong>更新の保護:</strong> 前の版に署名があったのに今回はない／鍵が前の版と違うときは、警告を出して確認します（なりすまし・乗っ取り対策）。古い版に戻すときも警告します。</li>
+          <li>MOD一覧の「情報」で、チェックサム・署名・指紋・インストール日時を見られます（発行元の信頼もここで外せます）。</li>
+          <li>署名と検証は、ブラウザの <code>crypto.subtle</code> を使います。使えない環境（http で開いたときなど）では、チェックサムと署名の確認はできません。</li>
+        </ul>
+        <h3>署名ツール</h3>
+        <p><code>tools/mod-sign.mjs</code>（Node.js 18 以上と <code>npm i jszip</code> が必要）:</p>
+        <pre><code>node tools/mod-sign.mjs keygen mykey                                  # mykey.private.pem（秘密鍵・人に渡さない）と mykey.public.json（公開してよい）
+node tools/mod-sign.mjs sign my_mod/ --key mykey.private.pem --publisher "あなたの名前"   # フォルダまたは .zip を署名して my_mod.zip を作る
+node tools/mod-sign.mjs verify my_mod.zip                             # 署名と鍵の指紋を確かめる
+node tools/mod-sign.mjs hash my_mod.zip                               # ZIPの SHA-256（配布ページに載せる用）</code></pre>
+        <h3>更新の確認</h3>
+        <p><code>mod.json</code> に <code>"updateUrl": "https://…/latest.json"</code> を書くと、MOD一覧に「更新を確認」ボタンが出ます。利用者が押して、問い合わせ先のURLを確認したときだけ、<code>{ "version": "1.2.0", "url": "https://…/my_mod.zip", "notes": "変更点", "sha256": "…" }</code> を読みに行きます（https のみ・Cookie と Referer は送らず・8秒で打ち切り）。<strong>自動では確認しません。</strong>新しい版があれば、入手先とSHA-256が表示されるので、ZIPを自分でダウンロードして入れ直します（インストール時の確認で、チェックサムを見比べられます）。確認先は CORS を許可している必要があります。</p>
+      </section>
+
+      <section id="api-sandbox">
+        <h4 class="api-cat">安全・運用</h4>
+        <h3>サンドボックスMOD（isolation）</h3>
+        <p><code>mod.json</code> に <code>"isolation": "sandbox"</code> と <code>"permissions": [...]</code> を書いたMODは、本体のページとは<strong>別の場所</strong>で動きます。普通のMODは本体と同じ権限で動くため、権限の確認は「MOD APIの入口」でしか効きません（<code>window</code> や <code>document</code> を直接触れます）。サンドボックスMODは、ブラウザの仕組みで隔離されます。</p>
+        <pre><code>本体のページ ──(postMessage)── 隔離した iframe（sandbox="allow-scripts"・通信を禁じるCSP）
+                                  └─ Worker … MODのコードはここで動く</code></pre>
+        <table class="api-table">
+          <thead><tr><th>項目</th><th>サンドボックスMOD</th></tr></thead>
+          <tbody>
+            <tr><td>画面（<code>window</code> / <code>document</code>）・<code>localStorage</code>・本体の変数</td><td><strong>触れません</strong>（Worker の中には存在しません。iframe の origin は <code>null</code>）</td></tr>
+            <tr><td>通信（<code>fetch</code> / XHR / WebSocket / <code>importScripts</code>）</td><td><strong>ブラウザが止めます</strong>（CSP <code>default-src 'none'</code>）。権限 <code>network</code> は使えません</td></tr>
+            <tr><td><code>eval</code> / <code>new Function</code></td><td>使えません</td></tr>
+            <tr><td>無限ループ</td><td>Worker だけが固まります。<strong>5秒</strong>応答がなければ、本体がWorkerごと止めます（MOD一覧に「停止」と理由が出ます）</td></tr>
+            <tr><td>MOD APIの呼び出し</td><td>許可リストと権限の確認を通ったものだけ。<strong>戻り値はすべて Promise</strong>で、複製が返ります（本物のオブジェクトは握れません）</td></tr>
+            <tr><td>1秒あたりのメッセージ</td><td>3000件まで（超えると停止）</td></tr>
+          </tbody>
+        </table>
+        <p><strong>使えるAPI:</strong> <code>on</code> / <code>once</code>（戻り値は購読を解除する関数）、<code>toast</code> / <code>setStatus</code> / <code>redraw</code>、図形・レイヤーの読み書き（<code>getSelected</code> <code>getLayers</code> <code>getObjectsBy*</code> <code>getSceneSnapshot</code> <code>addShape</code> <code>addObject</code> <code>updateObject</code> <code>removeObject</code> <code>setSelectedPatch</code> <code>createLayer</code> ほか）、<code>scene.*</code> / <code>physics.*</code> / <code>data.*</code> / <code>settings.*</code> / <code>dialog.*</code>、<code>registerFileMenuItem</code>（<code>{ id, label, icon, onClick }</code> の文字だけ。id は MOD名で始める）、<code>log.*</code>、<code>modId</code> / <code>apiVersion</code> / <code>eventTypes</code>。</p>
+        <p><strong>使えないAPI:</strong> 画面に描く・DOMを渡すもの（<code>registerUI</code> <code>registerTool</code> <code>registerBrush</code> <code>registerShapeType</code> <code>registerThreeRenderer</code> <code>getUIArea</code> <code>getAsset</code>）、<code>blocks.*</code> と <code>registerTriggerBlock</code> / <code>registerActionBlock</code>、<code>libraries.*</code>。呼ぶと <code>ModSandboxUnsupported</code> で拒否されます。<code>style</code> と <code>assets</code> は同梱できません（読み込まれません）。</p>
+        <pre><code>// main.js（Worker の中で動く。window.AnimationApp と書いても同じもの）
+const id = AnimationApp.modId;
+AnimationApp.on('shapeAdd', async e =&gt; {
+  const n = ((await AnimationApp.data.get(id, 'count')) || 0) + 1;
+  await AnimationApp.data.set(id, 'count', n);
+  AnimationApp.toast('ti-plus', n + ' 個目の図形です');
+});
+AnimationApp.registerFileMenuItem({ id: id + '_reset', label: '数を戻す', icon: 'ti-refresh', onClick: () =&gt; AnimationApp.data.set(id, 'count', 0) });</code></pre>
+        <div class="note"><strong>安全の度合い:</strong> 画面・保存領域・通信・本体の変数から隔離されますが、ブラウザの仕組みを使った対策であり、「絶対に安全」ではありません。たとえば WebRTC のように、CSP では止められない通信手段がブラウザにはあります。信頼できないMODは入れないのが基本です。隔離されるのは「サンドボックスMOD」だけで、<code>isolation</code> を書かない従来のMODは、これまでどおり本体と同じ場所で動きます。</div>
+      </section>
+
       <section id="api-events">
         <h4 class="api-cat">ライフサイクル</h4>
         <h3>on / off / once — ライフサイクルイベント</h3>
@@ -664,6 +752,7 @@ api.eventTypes;                         // 使えるイベント名の一覧</co
             <tr><td><code>previewStart</code> / <code>previewStop</code></td><td>キャンバスタブ（プレビュー）に入った／出た</td><td>—</td></tr>
             <tr><td><code>exportStart</code> / <code>exportEnd</code></td><td>HTML書き出しの開始／終了</td><td><code>format</code>, <code>exportEnd</code> は <code>ok</code>（成功なら <code>name</code>、失敗なら <code>error</code>）</td></tr>
             <tr><td><code>modEnable</code> / <code>modDisable</code></td><td>MODの有効化・無効化・アンインストール</td><td><code>id</code>, <code>reason</code>（<code>toggle</code> / <code>uninstall</code>）</td></tr>
+            <tr><td><code>dataChange</code></td><td><code>api.data</code> の中身が変わった（<code>set</code> / <code>setAll</code> / <code>remove</code> / <code>clear</code>、元に戻す／やり直す）</td><td><code>modId</code>, <code>key</code>（まとめて変えたときは <code>null</code>）, <code>source</code>（<code>set</code> / <code>setAll</code> / <code>remove</code> / <code>clear</code> / <code>undo</code>）</td></tr>
           </tbody>
         </table>
         <p>図形と選択のイベントは、描き直しのたびに前回との差分を調べて届けます（1フレームに1回まとめて判定）。Undo/Redo や他のMODによる変更も届きます。<strong>図形が非常に多い作品では、購読中はわずかに重くなります。</strong>作品の読み込み・新規作成の直後は、既存の図形を「追加」として大量に通知しません（<code>projectLoad</code> / <code>projectNew</code> だけが届きます）。</p>
@@ -696,7 +785,7 @@ api.data.registerMigration("my_mod", {
           </tbody>
         </table>
         <p>MODが入っていない環境で開いても、データは捨てずに持ち続け、保存し直すとそのまま残ります。データを預けたMODは「必要なMOD」として扱われ、無い環境で開くと警告が出ます。<code>modData</code> を持たない古いファイルも、そのまま開けます。壊れた項目は無視されます。新規作成すると空になります。</p>
-        <div class="note">MODデータは <strong>Undo/Redo の対象外</strong>です（図形とは別に保存されます）。<code>set</code> すると「未保存」になります。</div>
+        <div class="note">MODデータは <strong>Undo/Redo の対象</strong>です。<code>set</code> / <code>setAll</code> / <code>remove</code> / <code>clear</code> は、図形の変更と同じように ⌘Z で元に戻り、やり直せます。同じキーの変更が続くとき（スライダーの連続操作など）は1回にまとまります。<code>api.scene.transaction(fn)</code> の中で呼べば、図形の変更と一緒に<strong>1回の Undo</strong> になります。MODの内部状態など、元に戻したくない値は、最後の引数に <code>{ undo: false }</code> を渡します（<code>api.data.set(modId, key, value, { undo: false })</code>）。値が変わらない <code>set</code> は何も起こしません。元に戻した／やり直したときも、<code>dataChange</code>（<code>source: 'undo'</code>）が届くので、MODの画面に写している値はそこで更新してください。<code>set</code> すると「未保存」になります。</div>
       </section>
 
       <section id="api-settings">

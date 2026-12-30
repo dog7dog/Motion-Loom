@@ -429,6 +429,11 @@ MODはZIPファイルをローカルからインストールして使います
 - **blocks.\*** — 独自のカテゴリ・ブロック（動作・値・条件・イベント）とJS生成を追加
 - **log.\*** / `mod.json` の `permissions` `dependencies` `apiVersion` — MOD専用ログ、権限の宣言、依存MOD、APIバージョン
 - **scene.\*** — 図形・レイヤーの検索・一括操作・複製・グループ化と、まとめて1回のUndo（`transaction`）
+- **権限の取り消し** — 利用者がMOD一覧から、MODの権限をあとから外せる（`events` / `physics` を外すと購読もすぐ解除）
+- **dataのUndo** — `api.data` の変更も ⌘Z で元に戻せる（`scene.transaction` と一緒に1回のUndo。`dataChange` イベントつき）
+- **署名・チェックサム・更新の確認** — ECDSA（P-256）＋ SHA-256 の署名（`tools/mod-sign.mjs`）、インストール時のSHA-256表示、`updateUrl` による更新の確認
+- **ブロックのループ暴走止め** — MODのブロックが出す `while` / `for` が3秒以上回り続けると、プレビューや書き出しHTMLの中でも止める
+- **サンドボックスMOD** — `mod.json` に `isolation: "sandbox"` を書くと、画面・保存領域・通信から隔離して動かす
 - libraries.load() / libraries.declare() / libraries.get() / libraries.has() / libraries.list()（外部ライブラリの登録・利用）
 
 ---
@@ -471,6 +476,11 @@ node mod-blocks.mjs chromium            # MOD API: 独自ブロック・JS生成
 node mod-guard.mjs chromium             # MOD: 権限・名前空間・エラー隔離・ログ・依存関係
 node mod-ui-api.mjs chromium            # MOD: 窓口の固定・settings・dialog
 node mod-dts.mjs chromium               # MOD API の型定義（docs/mod-api.d.ts）と実行時のAPIの突き合わせ
+node mod-data-undo.mjs chromium         # MODデータの Undo/Redo・dataChange
+node mod-perm-revoke.mjs chromium       # 権限をあとから外す
+node mod-loop-guard.mjs chromium        # MODブロックのループ保護
+node mod-signing.mjs chromium           # チェックサム・署名・更新の確認
+node mod-sandbox.mjs chromium           # サンドボックスMOD（隔離・通信の遮断・ハング停止）
 node mod-hardening.mjs chromium         # MOD: 上書き禁止・非同期エラー・遅い処理・ログ流量・読み取り専用の複製
 node phys-lab.mjs chromium             # 物理の安定性（すり抜け・積み重ね・多数・リークなど）
 node phys-perf.mjs <アプリの場所> out.json chromium   # 物理の性能測定（engine に chrome も指定可）

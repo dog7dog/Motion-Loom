@@ -25,6 +25,14 @@
   };
   const checkId = id => { if (typeof id !== 'string' || !id) throw new TypeError('modId は文字列で指定してください'); };
   const touch = () => { if (typeof markDirty === 'function') markDirty(); };
+  // 変更の前に「元に戻す」の地点を作る。scene.transaction の中では、まとめて1回になる。
+  // 同じキーの変更が続くとき（スライダーの連続操作など）は1回にまとめる。{ undo: false } で積まない
+  const undoPoint = (modId, key, opts) => {
+    if (opts && opts.undo === false) return;
+    if (typeof beginPropertyEdit === 'function') beginPropertyEdit('moddata:' + modId + ':' + (key == null ? '*' : key));
+    else if (typeof saveState === 'function') saveState();
+  };
+  const changed = (modId, key, source) => { if (typeof mlcModEmit === 'function') mlcModEmit('dataChange', { modId, key: key == null ? null : key, source }); };
   const check = (id, data) => {
     let json;
     try { json = JSON.stringify(data); } catch (e) { throw new TypeError('JSONにできない値は保存できません: ' + e.message); }
@@ -53,32 +61,38 @@
       if (key === undefined) return clone(e.data);
       return key in e.data ? clone(e.data[key]) : fallback;
     },
-    set(modId, key, value) {
+    set(modId, key, value, opts) {
       checkId(modId);
       if (typeof key !== 'string' || !key) throw new TypeError('key は文字列で指定してください');
-      const e = entryOf(modId, true);
-      const next = { ...e.data, [key]: clone(value) };
+      const nextVal = clone(value);
+      const cur = store[modId];
+      const next = { ...(cur ? cur.data : {}), [key]: nextVal };
       check(modId, next);
+      if (cur && JSON.stringify(cur.data[key]) === JSON.stringify(nextVal) && key in cur.data) return;   // 変わらないときは何もしない
+      undoPoint(modId, key, opts);
+      const e = entryOf(modId, true);
       e.data = next; e.version = (migrations[modId] && migrations[modId].version) || e.version;
-      touch();
+      touch(); changed(modId, key, 'set');
     },
-    setAll(modId, obj) {
+    setAll(modId, obj, opts) {
       checkId(modId);
       if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new TypeError('setAll にはオブジェクトを渡してください');
       check(modId, obj);
+      undoPoint(modId, null, opts);
       const e = entryOf(modId, true);
       e.data = clone(obj); e.version = (migrations[modId] && migrations[modId].version) || e.version;
-      touch();
+      touch(); changed(modId, null, 'setAll');
     },
-    remove(modId, key) {
+    remove(modId, key, opts) {
       checkId(modId);
       const e = store[modId];
       if (!e || !(key in e.data)) return false;
+      undoPoint(modId, key, opts);
       delete e.data[key];
-      touch();
+      touch(); changed(modId, key, 'remove');
       return true;
     },
-    clear(modId) { checkId(modId); if (store[modId]) { delete store[modId]; touch(); return true; } return false; },
+    clear(modId, opts) { checkId(modId); if (store[modId]) { undoPoint(modId, null, opts); delete store[modId]; touch(); changed(modId, null, 'clear'); return true; } return false; },
     has: (modId, key) => !!(store[modId] && (key === undefined || key in store[modId].data)),
     list: () => Object.keys(store),
     getVersion: modId => (store[modId] ? store[modId].version : null),
@@ -120,7 +134,8 @@
     ids.forEach(id => { out[id] = { version: store[id].version, data: clone(store[id].data) }; });
     return out;
   };
-  window.mlcModDataImport = function (raw) {
+  window.mlcModDataImport = function (raw, opts) {
+    const before = opts && opts.source ? JSON.stringify(store) : null;
     store = Object.create(null);
     if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
       for (const id of Object.keys(raw)) {
@@ -130,6 +145,13 @@
       }
     }
     Object.keys(store).forEach(runMigration);
+    // 元に戻す／やり直すで中身が変わったMODに知らせる
+    if (before !== null) {
+      let prev = {}; try { prev = JSON.parse(before); } catch (e) { /* noop */ }
+      new Set([...Object.keys(prev), ...Object.keys(store)]).forEach(id => {
+        if (JSON.stringify(prev[id]) !== JSON.stringify(store[id])) changed(id, null, opts.source);
+      });
+    }
   };
   window.mlcModDataIds = () => Object.keys(store);
 

@@ -431,6 +431,7 @@ api.eventTypes;                         // 使えるイベント名の一覧
 | `previewStart` / `previewStop` | キャンバスタブ（プレビュー）に入った／出た | — |
 | `exportStart` / `exportEnd` | HTML書き出しの開始／終了 | `format`, `exportEnd` は `ok`（成功なら `name`、失敗なら `error`） |
 | `modEnable` / `modDisable` | MODの有効化・無効化・アンインストール | `id`, `reason`（`toggle` / `uninstall`） |
+| `dataChange` | `api.data` の中身が変わった（`set` / `setAll` / `remove` / `clear`、元に戻す／やり直す） | `modId`, `key`（まとめて変えたときは `null`）, `source`（`set` / `setAll` / `remove` / `clear` / `undo`） |
 
 - 図形と選択のイベントは、描き直しのたびに前回との差分を調べて届けます（1フレームに1回まとめて判定）。
   Undo/Redo や他のMODによる変更も届きます。**図形が非常に多い作品では、購読中はわずかに重くなります。**
@@ -469,7 +470,11 @@ api.data.registerMigration("my_mod", {
 - MODが入っていない環境で開いても、データは捨てずに持ち続け、保存し直すとそのまま残ります。
   データを預けたMODは「必要なMOD」として扱われ、無い環境で開くと警告が出ます。
 - `modData` を持たない古いファイルも、そのまま開けます。壊れた項目は無視されます。新規作成すると空になります。
-- **Undo/Redo の対象外**です（図形とは別に保存されます）。`set` すると「未保存」になります。
+- **Undo/Redo の対象**です。`set` / `setAll` / `remove` / `clear` は、図形の変更と同じように ⌘Z で元に戻り、やり直せます。
+  同じキーの変更が続くとき（スライダーの連続操作など）は1回にまとまります。`api.scene.transaction(fn)` の中で呼べば、図形の変更と一緒に**1回の Undo** になります。
+  MODの内部状態など、元に戻したくない値は、最後の引数に `{ undo: false }` を渡します（`api.data.set(modId, key, value, { undo: false })`）。値が変わらない `set` は何も起こしません。
+  元に戻した／やり直したときも、`dataChange`（`source: 'undo'`）が届くので、MODの画面に写している値はそこで更新してください。
+- `set` すると「未保存」になります。
 
 ---
 
@@ -557,6 +562,10 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["アプリの準�
 
 ---
 
+**ループの暴走止め**: ブロックの `code` / `wrap` / `runtime` が出すJSに `while (…)` や `for (a; b; c)` があると、本体が条件に見張り役（`__modLp`）を自動で差し込みます
+（プレビューにも、書き出したHTMLにも入ります）。`await` を含まない同じループが**3秒以上**回り続けると、例外を投げて止めます（`await` を含むループは、譲るたびに数え直すので止まりません）。
+`for…of` / `for…in`、再帰、`forEach`、`setInterval` は対象外です。コードを解析できないときは、保護なしで元のコードを使い、ログに警告を残します。
+
 ## MODの権限・名前空間・エラー隔離・ログ・依存関係
 
 > **大事な前提**: MODは利用者が自分で入れる JavaScript で、ブラウザ上では本体と同じ権限で動きます。ここでの「権限」は、
@@ -579,6 +588,8 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["アプリの準�
 |---|---|
 | `apiVersion` | 必要な MOD API のバージョン範囲（`api.apiVersion`、いまは `1.3.0`）。満たさないMODは入れられず、起動時は理由つきで止まる。範囲は `*` `1.2` `^1.0` `~1.2` `>=1.0 <2` など |
 | `permissions` | 使う操作の宣言。**書いたMODだけ**、宣言のない操作が止まり（`ModPermissionError`）、idの名前空間も確認される。書かないMODは従来どおり全機能（確認はしない） |
+| `isolation` | `"sandbox"` を書くと、本体から隔離された場所で動く（`permissions` が必須。`network` は使えない）。詳しくは「サンドボックスMOD」 |
+| `updateUrl` | 更新の確認先（https）。MOD一覧の「更新を確認」で、利用者が押したときだけ問い合わせる。詳しくは「配布」 |
 | `dependencies` | 依存するMODのidとバージョン範囲（`{ "base_mod": "^1.0" }`、または `["base_mod"]`）。依存先が無い・合わないMODは入れられず、起動時は依存先を先に動かす。依存先をアンインストールするときは、依存するMODを知らせる |
 
 **権限の一覧**
@@ -679,6 +690,105 @@ const r = await api.dialog.form({ title: '星を作る', fields: [
 ] });
 if (r) makeStars(r.n, r.col);
 ```
+
+---
+
+## 権限をあとから外す
+
+MOD一覧の「権限」ボタンから、MODが使える権限を**利用者があとから**外せます（宣言したMODは、宣言した権限の中から。`permissions` を書かない従来のMODは、全部の中から）。
+
+- 外した権限が必要な操作は、使うと `ModPermissionError` で止まります（ログに「利用者が権限を許可していない」と残ります）。
+- `events` / `physics` を外すと、そのMODの購読は**すぐ解除**されます。画面に足したボタンなどは、再読み込みで消えます。
+- 従来のMODは、権限を外した時点から「権限を確認する」扱いになり、図形の読み取りは複製になります（`shapes.write` を外したとき）。名前空間の確認は、宣言したMODだけです。
+- 設定は利用者のブラウザに、MODごとに保存されます。「初期状態に戻す」か、すべて許可すると、元に戻ります。
+- `api.getModInfo(modId)` の `permissions` は、いま使える権限（外したものを除く）、`declaredPermissions` は宣言した権限です。
+
+---
+
+## 配布: チェックサム・署名・更新
+
+**インストール時の確認**: 次のどれかに当てはまるMODを入れるとき、内容を見せて確認します。
+
+- 権限を宣言している（`permissions`）、署名がある、`isolation: "sandbox"`、すでに同じ id が入っている（更新）。
+
+確認には、MODの名前・版、権限、**更新の内容**（`ver 1.0.0 → ver 1.1.0（新しい版）` / 同じ版 / 古い版に戻ります）、署名の状態、ZIPの **SHA-256** が出ます。
+SHA-256 は、配布元が公開した値と見比べられます。署名も権限の宣言もなく、初めて入れるMODは、これまでどおり確認なしで入ります。
+
+**署名（任意）**: ECDSA（P-256 / secp256r1）＋ SHA-256。ZIPのルート（`mod.json` と同じ場所）に `signature.json` を置きます。
+
+```json
+{ "format": 1, "alg": "ECDSA-P256-SHA256", "publisher": "発行元の名前",
+  "publicKey": "公開鍵（SPKI DER の base64）", "signature": "署名（r‖s の64バイトの base64）" }
+```
+
+署名するのは、次の文字列（UTF-8）です。MODの全ファイルと id と発行元が、鍵の持ち主のものだと確かめられます。1文字でも変わると不正になります。
+
+```
+WAM-MOD-SIGNATURE-1
+id: <mod.json の id>
+publisher: <発行元の名前>
+<各ファイルの SHA-256（16進）>  <ZIP内の相対パス>      ← パスの昇順。signature.json・__MACOSX・「.」で始まるファイルは除く
+```
+
+- **署名が不正なとき**（中身の書き換え・公開鍵の差し替え・壊れた署名）は、インストールを止めます。署名がないMODは、これまでどおり入れられます。
+- **鍵の持ち主が誰か**は、署名だけでは分かりません。確認ダイアログの「鍵の指紋」を、配布元が公開している値と見比べてください。初めて見る発行元は、チェックを入れると**信頼する発行元**として覚えます。
+- **更新の保護**: 前の版に署名があったのに今回はない／鍵が前の版と違うときは、警告を出して確認します（なりすまし・乗っ取り対策）。古い版に戻すときも警告します。
+- MOD一覧の「情報」で、チェックサム・署名・指紋・インストール日時を見られます（発行元の信頼もここで外せます）。
+- 署名と検証は、ブラウザの `crypto.subtle` を使います。使えない環境（http で開いたときなど）では、チェックサムと署名の確認はできません。
+
+**署名ツール**（`tools/mod-sign.mjs`。Node.js 18 以上と `npm i jszip` が必要）:
+
+```
+node tools/mod-sign.mjs keygen mykey                                  # mykey.private.pem（秘密鍵・人に渡さない）と mykey.public.json（公開してよい）
+node tools/mod-sign.mjs sign my_mod/ --key mykey.private.pem --publisher "あなたの名前"   # フォルダまたは .zip を署名して my_mod.zip を作る
+node tools/mod-sign.mjs verify my_mod.zip                             # 署名と鍵の指紋を確かめる
+node tools/mod-sign.mjs hash my_mod.zip                               # ZIPの SHA-256（配布ページに載せる用）
+```
+
+**更新の確認**: `mod.json` に `"updateUrl": "https://…/latest.json"` を書くと、MOD一覧に「更新を確認」ボタンが出ます。利用者が押して、問い合わせ先のURLを確認したときだけ、
+`{ "version": "1.2.0", "url": "https://…/my_mod.zip", "notes": "変更点", "sha256": "…" }` を読みに行きます（https のみ・Cookie と Referer は送らず・8秒で打ち切り）。
+**自動では確認しません。** 新しい版があれば、入手先とSHA-256が表示されるので、ZIPを自分でダウンロードして入れ直します（インストール時の確認で、チェックサムを見比べられます）。確認先は CORS を許可している必要があります。
+
+---
+
+## サンドボックスMOD（isolation）
+
+`mod.json` に `"isolation": "sandbox"` と `"permissions": [...]` を書いたMODは、本体のページとは**別の場所**で動きます。
+普通のMODは本体と同じ権限で動くため、権限の確認は「MOD APIの入口」でしか効きません（`window` や `document` を直接触れます）。サンドボックスMODは、ブラウザの仕組みで隔離されます。
+
+```
+本体のページ ──(postMessage)── 隔離した iframe（sandbox="allow-scripts"・通信を禁じるCSP）
+                                  └─ Worker … MODのコードはここで動く
+```
+
+| | サンドボックスMOD |
+|---|---|
+| 画面（`window` / `document`）・`localStorage`・本体の変数 | **触れません**（Worker の中には存在しません。iframe の origin は `null`） |
+| 通信（`fetch` / XHR / WebSocket / `importScripts`） | **ブラウザが止めます**（CSP `default-src 'none'`）。権限 `network` は使えません |
+| `eval` / `new Function` | 使えません |
+| 無限ループ | Worker だけが固まります。**5秒**応答がなければ、本体がWorkerごと止めます（MOD一覧に「停止」と理由が出ます） |
+| MOD APIの呼び出し | 許可リストと権限の確認を通ったものだけ。**戻り値はすべて Promise**で、複製が返ります（本物のオブジェクトは握れません） |
+| 1秒あたりのメッセージ | 3000件まで（超えると停止） |
+
+**使えるAPI**: `on` / `once`（戻り値は購読を解除する関数）、`toast` / `setStatus` / `redraw`、図形・レイヤーの読み書き（`getSelected` `getLayers` `getObjectsBy*` `getSceneSnapshot` `addShape` `addObject` `updateObject` `removeObject` `setSelectedPatch` `createLayer` ほか）、
+`scene.*` / `physics.*` / `data.*` / `settings.*` / `dialog.*`、`registerFileMenuItem`（`{ id, label, icon, onClick }` の文字だけ。id は MOD名で始める）、`log.*`、`modId` / `apiVersion` / `eventTypes`。
+**使えないAPI**: 画面に描く・DOMを渡すもの（`registerUI` `registerTool` `registerBrush` `registerShapeType` `registerThreeRenderer` `getUIArea` `getAsset`）、`blocks.*` と `registerTriggerBlock` / `registerActionBlock`、`libraries.*`。呼ぶと `ModSandboxUnsupported` で拒否されます。
+`style` と `assets` は同梱できません（読み込まれません）。
+
+```js
+// main.js（Worker の中で動く。window.AnimationApp と書いても同じもの）
+const id = AnimationApp.modId;
+AnimationApp.on('shapeAdd', async e => {
+  const n = ((await AnimationApp.data.get(id, 'count')) || 0) + 1;
+  await AnimationApp.data.set(id, 'count', n);
+  AnimationApp.toast('ti-plus', n + ' 個目の図形です');
+});
+AnimationApp.registerFileMenuItem({ id: id + '_reset', label: '数を戻す', icon: 'ti-refresh', onClick: () => AnimationApp.data.set(id, 'count', 0) });
+```
+
+> **安全の度合い**: 画面・保存領域・通信・本体の変数から隔離されますが、ブラウザの仕組みを使った対策であり、「絶対に安全」ではありません。
+> たとえば WebRTC のように、CSP では止められない通信手段がブラウザにはあります。信頼できないMODは入れないのが基本です。
+> 隔離されるのは「サンドボックスMOD」だけで、`isolation` を書かない従来のMODは、これまでどおり本体と同じ場所で動きます。
 
 ---
 

@@ -1,0 +1,10 @@
+{
+  "id": "sandbox_counter",
+  "name": "図形カウンター（サンドボックス）",
+  "version": "1.0.0",
+  "description": "図形が増えるたびに数え、ファイルメニューから数を戻せる。隔離された場所（サンドボックス）で動くサンプル。",
+  "apiVersion": ">=1.3",
+  "isolation": "sandbox",
+  "permissions": ["events", "data", "ui"],
+  "scripts": ["main.js"]
+}

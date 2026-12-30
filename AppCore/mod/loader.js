@@ -103,6 +103,7 @@ function _revokeBlobUrls(modId) {
 // ── ZIP MOD execution ─────────────────────────────────────────
 
 function _injectZipModStyles(manifest, files, assetMap) {
+  if (manifest.isolation === 'sandbox') return;   // 隔離のMODは、本体の画面の見た目を変えられない
   for (const stylePath of manifest.styles || []) {
     const css = files[stylePath];
     if (!css || typeof css !== 'string') continue;
@@ -142,6 +143,14 @@ function _executeZipMod(manifest, files, assetMap) {
   }).filter(Boolean);
 
   if (!srcs.length) throw new Error('実行可能なスクリプトが見つかりません');
+
+  // 隔離（サンドボックス）のMOD: 本体のページではなく、通信を禁じた別の場所（iframe の中の Worker）で動かす
+  if (manifest.isolation === 'sandbox') {
+    if (!window.mlcModSandbox || !window.mlcModGuard) throw new Error('サンドボックスを使えません');
+    mlcModGuard.register(manifest);
+    mlcModSandbox.start(manifest, srcs.join('\n;\n'));
+    return;
+  }
 
   // アセットパスの文字列リテラルを Blob URL に自動置換
   let combined = srcs.join('\n;\n');
@@ -261,6 +270,17 @@ async function _doInstallZipMod(file) {
     const totalBytes = Object.values(files).reduce((n, c) => n + c.length, 0);
     if (totalBytes > MOD_LIMITS.unpackedBytes) { await mlcAlert({ title: 'MODをインストールできません', message: '展開後のサイズが大きすぎます（上限 ' + Math.round(MOD_LIMITS.unpackedBytes / 1048576) + ' MB）。' }); setStatus('MODインストール失敗'); return; }
 
+    // チェックサムと署名（署名は任意。あって不正なときだけ、入れるのを止める）
+    let sig = { status: 'none' };
+    if (window.mlcModSign) {
+      try { sig = await mlcModSign.inspect(zip, rootPrefix, manifest, buffer); } catch (e) { sig = { status: 'error', reason: e.message }; }
+      if (sig.status === 'invalid') {
+        await mlcAlert({ title: 'MODをインストールできません', message: 'このMODの署名が正しくありません。\n\n' + sig.reason + '\n\n配布元から入れ直してください。（このMODは取り込まれていません。アプリはそのまま使えます）' });
+        setStatus('MODインストール失敗'); return;
+      }
+    }
+    const existing = LoadedZipMods.find(m => m.id === manifest.id);
+
     // MOD APIのバージョン・依存MODを確かめ、権限を宣言しているMODは求める権限を見せて確認する
     if (window.mlcModGuard) {
       const chk = mlcModGuard.checkManifest(manifest, LoadedZipMods.filter(m => m.enabled).map(m => ({ id: m.id, version: m.version })));
@@ -268,12 +288,10 @@ async function _doInstallZipMod(file) {
         await mlcAlert({ title: 'MODをインストールできません', message: chk.reason + '\n\n（このMODは取り込まれていません。アプリはそのまま使えます）' });
         setStatus('MODインストール失敗'); return;
       }
-      if (chk.strict) {
-        const lines = chk.permissions.length ? chk.permissions.map(p => '・' + mlcModGuard.PERM_LABELS[p]).join('\n') : '（特別な権限は求めていません）';
-        const deps = Object.keys(chk.dependencies);
-        const ok = await mlcConfirm({ title: 'MODが求める権限', okLabel: 'インストール',
-          message: 'MOD「' + (manifest.name || manifest.id) + '」は次の操作を行うと宣言しています。\n\n' + lines + (deps.length ? '\n\n依存するMOD: ' + deps.join(', ') : '')
-            + '\n\n※ 宣言していない操作はMOD APIの入口で止まりますが、これは安全な隔離ではありません。信頼できるMODだけ入れてください。' });
+      // 権限を宣言したMOD・署名つきのMOD・入れ替え（更新）のときは、内容を見せて確認する
+      const newFp = sig.status === 'valid' ? sig.fingerprint : null;
+      if (chk.strict || newFp || existing || manifest.isolation === 'sandbox') {
+        const ok = await _confirmInstall({ manifest, chk, sig, existing, newFp });
         if (!ok) { setStatus('MODのインストールを取りやめました'); return; }
       }
     }
@@ -286,7 +304,8 @@ async function _doInstallZipMod(file) {
       if (idx !== -1) LoadedZipMods.splice(idx, 1);
     }
 
-    await _idbPut({ id: manifest.id, manifest, files });
+    const meta = { sha256: sig.sha256 || null, size: buffer.byteLength, installedAt: Date.now(), signer: sig.status === 'valid' ? { fingerprint: sig.fingerprint, publisher: sig.publisher, publicKey: sig.publicKey } : null };
+    await _idbPut({ id: manifest.id, manifest, files, meta });
     const assetMap = _buildBlobUrls(manifest.id, files);
     try {
       _injectZipModStyles(manifest, files, assetMap);
@@ -299,7 +318,7 @@ async function _doInstallZipMod(file) {
       throw execErr;
     }
 
-    LoadedZipMods.push({ ...manifest, _isZip: true, enabled: true });
+    LoadedZipMods.push({ ...manifest, _isZip: true, enabled: true, _meta: meta });
     setStatus(`MOD「${manifest.name || manifest.id}」をインストールしました`);
 
     if (document.getElementById('mod-modal')) showModsModal();
@@ -400,18 +419,18 @@ async function loadZipMods() {
   // 依存されるMODが先に動くよう並べ替える
   if (window.mlcModGuard) records = mlcModGuard.sortByDependencies(records);
 
-  for (const { manifest, files } of records) {
+  for (const { manifest, files, meta } of records) {
     if (LoadedZipMods.some(m => m.id === manifest.id)) continue;
     // セーフモード・無効化されたMODは実行せず、一覧にだけ出す（そこから有効化・削除できる）
     if (_SAFE_MODS || _disabledModIds().includes(manifest.id)) {
-      LoadedZipMods.push({ ...manifest, _isZip: true, enabled: false, _off: _SAFE_MODS ? 'safe' : 'user' });
+      LoadedZipMods.push({ ...manifest, _isZip: true, enabled: false, _off: _SAFE_MODS ? 'safe' : 'user', _meta: meta });
       continue;
     }
     // MOD APIのバージョン・依存MODが満たされないものは、動かさずに理由を一覧へ出す
     if (window.mlcModGuard) {
       const chk = mlcModGuard.checkManifest(manifest, LoadedZipMods.filter(m => m.enabled).map(m => ({ id: m.id, version: m.version })));
       if (!chk.ok) {
-        LoadedZipMods.push({ ...manifest, _isZip: true, enabled: false, _off: 'dep', _reason: chk.reason });
+        LoadedZipMods.push({ ...manifest, _isZip: true, enabled: false, _off: 'dep', _reason: chk.reason, _meta: meta });
         setTimeout(() => toast('ti-alert-triangle', 'MOD「' + (manifest.name || manifest.id) + '」は動かせません: ' + chk.reason, 'warn'), 1500);
         continue;
       }
@@ -420,10 +439,10 @@ async function loadZipMods() {
       const assetMap = _buildBlobUrls(manifest.id, files);
       _injectZipModStyles(manifest, files, assetMap);
       _executeZipMod(manifest, files, assetMap);
-      LoadedZipMods.push({ ...manifest, _isZip: true, enabled: true });
+      LoadedZipMods.push({ ...manifest, _isZip: true, enabled: true, _meta: meta });
     } catch (e) {
       console.error('[ZIP MOD] 起動時実行失敗:', manifest.id, e);
-      LoadedZipMods.push({ ...manifest, _isZip: true, enabled: false, error: e.message });
+      LoadedZipMods.push({ ...manifest, _isZip: true, enabled: false, error: e.message, _meta: meta });
       setTimeout(() => toast('ti-alert-triangle', 'MOD「' + (manifest.name || manifest.id) + '」を読み込めませんでした（MOD一覧で削除できます）', 'warn'), 1500);
     }
   }
@@ -461,8 +480,13 @@ function showModsModal() {
             <span class="mod-zip-badge">ZIP</span>
             ${m.enabled ? '' : `<span class="mod-level" style="background:var(--warn)">${m._off === 'safe' ? 'セーフモードで停止中' : (m._off === 'dep' ? '動かせません' : (m.error ? '起動に失敗' : '無効'))}</span>`}
             ${m._suspended ? '<span class="mod-level" style="background:var(--warn)">エラーで停止中</span>' : ''}
+            ${m.isolation === 'sandbox' ? '<span class="mod-level" title="本体の画面・通信・本体の変数から隔離された場所（iframe の中の Worker）で動くMOD">サンドボックス</span>' : ''}
             ${m.permissions ? '<span class="mod-level" title="mod.json に権限を宣言しているMOD">権限宣言あり</span>' : '<span class="mod-level" title="permissions の宣言がない従来形式。MOD APIの全機能を使えます">権限宣言なし</span>'}
             ${window.AnimationApp && AnimationApp.settings && AnimationApp.settings.has(m.id) ? `<button class="mlc-btn mod-settings-btn" data-zip-id="${escapeHtml(m.id)}">設定</button>` : ''}
+            ${m._meta && m._meta.signer ? `<span class="mod-level" title="署名つき（発行元: ${escapeHtml(m._meta.signer.publisher || '名前なし')}）">${window.mlcModSign && mlcModSign.isTrusted(m._meta.signer.fingerprint) ? '署名・信頼済み' : '署名あり'}</span>` : ''}
+            ${m.updateUrl ? `<button class="mlc-btn mod-update-btn" data-zip-id="${escapeHtml(m.id)}">更新を確認</button>` : ''}
+            <button class="mlc-btn mod-info-btn" data-zip-id="${escapeHtml(m.id)}">情報</button>
+            ${m.enabled && window.mlcModGuard && mlcModGuard.info(m.id) ? `<button class="mlc-btn mod-perm-btn" data-zip-id="${escapeHtml(m.id)}">権限</button>` : ''}
             <button class="mlc-btn mod-log-btn" data-zip-id="${escapeHtml(m.id)}">ログ</button>
             ${_SAFE_MODS ? '' : `<button class="mlc-btn mod-toggle-btn" data-zip-id="${escapeHtml(m.id)}" data-on="${m.enabled ? '1' : '0'}">${m.enabled ? '無効にする' : '有効にする'}</button>`}
             <button class="mlc-btn danger mod-uninstall-btn" data-zip-id="${escapeHtml(m.id)}">アンインストール</button>
@@ -504,6 +528,11 @@ function showModsModal() {
           setTimeout(() => location.reload(), 500);
         });
       });
+      modal.querySelectorAll('.mod-info-btn').forEach(btn => btn.addEventListener('click', e => { e.stopPropagation(); showModInfo(btn.dataset.zipId); }));
+      modal.querySelectorAll('.mod-update-btn').forEach(btn => btn.addEventListener('click', e => { e.stopPropagation(); checkModUpdate(btn.dataset.zipId); }));
+      modal.querySelectorAll('.mod-perm-btn').forEach(btn => {
+        btn.addEventListener('click', e => { e.stopPropagation(); showModPermissions(btn.dataset.zipId); });
+      });
       modal.querySelectorAll('.mod-settings-btn').forEach(btn => {
         btn.addEventListener('click', e => { e.stopPropagation(); AnimationApp.settings.open(btn.dataset.zipId); });
       });
@@ -522,6 +551,105 @@ function showModsModal() {
         });
       });
     } });
+}
+
+// インストール／更新の確認ダイアログ。OKなら true（信頼する発行元のチェックも、ここで保存する）
+async function _confirmInstall({ manifest, chk, sig, existing, newFp }) {
+  const e = escapeHtml, name = manifest.name || manifest.id;
+  const cmpV = existing && existing.version != null && manifest.version != null && window.mlcModGuard ? mlcModGuard.compareVersions(manifest.version, existing.version) : null;
+  const prevFp = existing && existing._meta && existing._meta.signer ? existing._meta.signer.fingerprint : null;
+  const warns = [];
+  if (existing && prevFp && !newFp) warns.push('以前の版は署名付きでしたが、今回の版には署名がありません。');
+  else if (existing && prevFp && newFp && prevFp !== newFp) warns.push('発行元の鍵が、以前の版と違います。別の人が作り直したMODか、なりすましの可能性があります。');
+  if (existing && cmpV !== null && cmpV < 0) warns.push('いま入っている版（' + existing.version + '）より古い版です。');
+  const sec = [];
+  sec.push('<div style="margin:0 0 10px"><b>' + e(name) + '</b>' + (manifest.version ? '　ver ' + e(manifest.version) : '') + '<span class="mod-meta">　' + e(manifest.id) + '</span></div>');
+  if (existing) sec.push('<div style="margin:0 0 10px">' + (cmpV === 0 ? '同じ版が入っています。入れ直します。' : '更新: ver ' + e(existing.version == null ? '?' : existing.version) + ' → ver ' + e(manifest.version == null ? '?' : manifest.version) + (cmpV > 0 ? '（新しい版）' : cmpV < 0 ? '（古い版に戻ります）' : '')) + '</div>');
+  if (chk.strict) {
+    const lines = chk.permissions.length ? chk.permissions.map(p => '・' + e(mlcModGuard.PERM_LABELS[p])).join('<br>') : '（特別な権限は求めていません）';
+    const deps = Object.keys(chk.dependencies);
+    sec.push('<div style="margin:0 0 10px">MOD「' + e(name) + '」は次の操作を行うと宣言しています。<br><br>' + lines + (deps.length ? '<br><br>依存するMOD: ' + e(deps.join(', ')) : '') + '</div>');
+  }
+  if (sig.status === 'valid') {
+    const trusted = mlcModSign.isTrusted(sig.fingerprint);
+    sec.push('<div style="margin:0 0 10px">署名: <b style="color:#4ade80">正しい</b>（ECDSA P-256）<br>発行元: ' + e(sig.publisher || '（名前なし）') + (trusted ? '　<b>信頼済み</b>' : '') + '<br><span class="mod-meta" style="font-family:monospace">鍵の指紋: ' + e(mlcModSign.shortFp(sig.fingerprint)) + '</span>'
+      + (trusted ? '' : '<br><span class="mod-meta">初めて見る発行元です。配布元が公開している指紋と同じか確かめてください。</span><br><label style="display:inline-flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="mod-trust-pub"> この発行元を信頼する（以後は更新の鍵が変わったときだけ警告）</label>') + '</div>');
+  } else sec.push('<div style="margin:0 0 10px" class="mod-meta">署名: ' + (sig.status === 'unavailable' ? e(sig.reason) : 'なし') + '</div>');
+  if (sig.sha256) sec.push('<div class="mod-meta" style="font-family:monospace;word-break:break-all;margin:0 0 10px">SHA-256: ' + e(sig.sha256) + '</div>');
+  if (warns.length) sec.push('<div style="margin:0 0 10px;color:var(--warn,#f59e0b)">⚠ ' + warns.map(e).join('<br>⚠ ') + '</div>');
+  if (manifest.isolation === 'sandbox') sec.push('<div class="mod-meta">このMODは<b>サンドボックス</b>（本体の画面・通信・本体の変数から隔離された場所）で動きます。使えるのは宣言した権限の操作だけで、画面への描画や外部との通信はできません。</div>');
+  else if (chk.strict) sec.push('<div class="mod-meta">※ 宣言していない操作はMOD APIの入口で止まりますが、これは安全な隔離ではありません。信頼できるMODだけ入れてください。</div>');
+  let trustIt = false;
+  const r = await mlcDialog({ title: chk.strict ? 'MODが求める権限' : existing ? 'MODの更新' : 'MODのインストール確認', wide: true, html: sec.join(''),
+    buttons: [{ label: 'キャンセル', value: false, cancel: true },
+      { label: existing ? '更新する' : 'インストール', value: true, kind: warns.length ? 'danger' : 'primary', onClick: ov => { trustIt = !!(ov.querySelector('#mod-trust-pub') || {}).checked; } }] });
+  if (r && trustIt && newFp) mlcModSign.trust(newFp, sig.publisher);
+  return !!r;
+}
+
+// MODの情報（チェックサム・署名・インストール日時）
+function showModInfo(id) {
+  const m = LoadedZipMods.find(x => x.id === id); if (!m) return;
+  const meta = m._meta || {}, e = escapeHtml, fp = meta.signer && meta.signer.fingerprint;
+  const row = (k, v) => `<div style="margin:0 0 6px"><span class="mod-meta">${e(k)}</span><br><span style="word-break:break-all">${v}</span></div>`;
+  const trusted = fp && window.mlcModSign && mlcModSign.isTrusted(fp);
+  mlcDialog({ title: 'MODの情報: ' + (m.name || m.id), wide: true,
+    html: row('ID / 版', e(m.id) + (m.version ? ' / ver ' + e(m.version) : ''))
+      + row('インストール', meta.installedAt ? e(new Date(meta.installedAt).toLocaleString()) : '（記録なし）')
+      + row('ZIPのSHA-256', meta.sha256 ? `<span style="font-family:monospace">${e(meta.sha256)}</span>` : '（記録なし）')
+      + row('署名', fp ? `ECDSA P-256　発行元: ${e(meta.signer.publisher || '（名前なし）')}${trusted ? '　<b>信頼済み</b>' : ''}<br><span style="font-family:monospace">鍵の指紋 ${e(window.mlcModSign.shortFp(fp))}</span><br><span class="mod-meta" style="font-family:monospace;word-break:break-all">${e(fp)}</span>` : 'なし')
+      + (m.updateUrl ? row('更新の確認先', e(m.updateUrl)) : ''),
+    buttons: [{ label: '閉じる', value: 'close', cancel: true }].concat(fp ? [{ label: trusted ? '信頼を外す' : 'この発行元を信頼する', value: 'toggle' }] : []) })
+    .then(v => { if (v === 'toggle') { trusted ? mlcModSign.untrust(fp) : mlcModSign.trust(fp, meta.signer.publisher); toast('ti-shield-check', trusted ? '信頼を外しました' : '信頼する発行元に登録しました'); } });
+}
+
+// 更新の確認（利用者が押したときだけ。mod.json の updateUrl（https）から { version, url, notes, sha256 } を読む）
+async function checkModUpdate(id) {
+  const m = LoadedZipMods.find(x => x.id === id); if (!m || !m.updateUrl) return;
+  let u; try { u = new URL(m.updateUrl); } catch (e) { u = null; }
+  if (!u || u.protocol !== 'https:') { await mlcAlert({ title: '更新の確認', message: '更新の確認先は https のURLだけ使えます: ' + m.updateUrl }); return; }
+  if (!await mlcConfirm({ title: '更新の確認', message: '次のURLに、MODの最新の版を問い合わせます。MODの名前や利用者の情報は送りません。\n\n' + u.href, okLabel: '確認する' })) return;
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
+    const res = await fetch(u.href, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal }); clearTimeout(t);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const info = await res.json();
+    if (!info || typeof info.version !== 'string') throw new Error('version がありません');
+    const c = window.mlcModGuard ? mlcModGuard.compareVersions(info.version, m.version) : null;
+    const e = escapeHtml, link = typeof info.url === 'string' && /^https:\/\//.test(info.url) ? info.url : null;
+    mlcDialog({ title: '更新の確認: ' + (m.name || m.id), wide: true,
+      html: `<div style="margin:0 0 8px">${c > 0 ? `<b>新しい版があります</b>: ver ${e(m.version || '?')} → ver ${e(info.version)}` : c === 0 ? '最新の版です（ver ' + e(info.version) + '）' : 'いまの版（' + e(m.version || '?') + '）の方が新しいか、比べられません（公開されている版: ' + e(info.version) + '）'}</div>`
+        + (info.notes ? `<div class="mod-desc" style="white-space:pre-wrap;margin:0 0 8px">${e(String(info.notes).slice(0, 2000))}</div>` : '')
+        + (link ? `<div class="mod-meta" style="word-break:break-all;margin:0 0 8px">入手先: ${e(link)}（開いてダウンロードし、MOD一覧の「ZIPをインストール」で入れてください）</div>` : '')
+        + (info.sha256 ? `<div class="mod-meta" style="font-family:monospace;word-break:break-all">公開されたSHA-256: ${e(String(info.sha256).slice(0, 64))}<br>ダウンロードしたZIPのインストール確認に出るSHA-256と同じか確かめてください。</div>` : ''),
+      buttons: [{ label: '閉じる', value: true, kind: 'primary', cancel: true }] });
+  } catch (err) {
+    await mlcAlert({ title: '更新を確認できませんでした', message: '理由: ' + (err.name === 'AbortError' ? '時間切れ' : err.message) + '\n\n（通信できない、または確認先が許可していない可能性があります）' });
+  }
+}
+
+// MODごとの権限（あとから外せる）。宣言したMODは宣言した権限の中から、従来のMODは全部の中から選ぶ
+function showModPermissions(id) {
+  if (!window.mlcModGuard) return;
+  const info = mlcModGuard.permInfo(id), labels = mlcModGuard.PERM_LABELS;
+  const note = info.strict
+    ? 'このMODが宣言した権限です。外した権限が必要な操作は、使うと止まります。'
+    : 'このMODは権限を宣言していない従来の形式で、いまは全機能を使えます。外した権限が必要な操作は、使うと止まります（動かなくなるMODもあります）。';
+  const rows = Object.keys(labels).map(p => {
+    const declared = info.declared.includes(p), on = info.granted.includes(p);
+    return `<label style="display:flex;gap:8px;align-items:flex-start;margin:0 0 8px;${declared ? '' : 'opacity:.45'}"><input type="checkbox" data-perm="${escapeHtml(p)}" ${on ? 'checked' : ''} ${declared ? '' : 'disabled'} style="margin-top:3px"><span><b>${escapeHtml(p)}</b>　${escapeHtml(labels[p])}${declared ? '' : '（宣言なし）'}</span></label>`;
+  }).join('');
+  let picked = null;
+  mlcDialog({ title: 'MODの権限: ' + id, wide: true,
+    html: `<div class="mod-desc" style="margin:0 0 10px">${escapeHtml(note)}</div>${rows}<div class="mod-meta">変更は、次にMODがAPIを使うときから効きます。購読（イベント・物理）は外すとすぐ解除されます。画面に足したボタンなどは、再読み込みで消えます。</div>`,
+    buttons: [{ label: 'キャンセル', value: 'cancel', cancel: true }, { label: '初期状態に戻す', value: 'reset' },
+      { label: '保存', value: 'save', kind: 'primary', onClick: ov => { picked = [...ov.querySelectorAll('input[data-perm]:checked')].map(x => x.dataset.perm); } }]
+  }).then(v => {
+    if (v === 'save') mlcModGuard.setGrants(id, picked);
+    else if (v === 'reset') mlcModGuard.setGrants(id, null);
+    else return;
+    toast('ti-shield-check', 'MODの権限を変更しました');
+  });
 }
 
 // MODごとのログ（MODの api.log と、本体が捕まえたエラー）

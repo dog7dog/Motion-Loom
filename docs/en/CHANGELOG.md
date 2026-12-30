@@ -7,6 +7,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ## [Unreleased]
 
 ### Added
+- MOD API hardening and additions:
+  - **Sandbox MODs** (`"isolation": "sandbox"` in `mod.json`): run isolated from the app's screen, storage and network (a Worker inside an iframe). Network access is blocked by CSP and an endless loop is stopped after 5 seconds. API calls go through an allow-list and the permission check.
+  - **Permissions can be revoked later**: switch permissions off one by one from "Permissions" in the MOD list (legacy MODs without declared permissions can be restricted too).
+  - **Undo/Redo for MOD data**: changes to `api.data` can be undone (grouped with shape changes by `scene.transaction`; opt out with `{ undo: false }`). Added the `dataChange` event.
+  - **Checksum, signatures and updates**: at install time the ZIP's SHA-256, the signature (ECDSA P-256 + SHA-256) and what the update means (newer version, downgrade, changed key) are shown. `updateUrl` in `mod.json` and "Check for updates". Signing tool `tools/mod-sign.mjs`.
+  - **Loop protection for MOD blocks**: a watchdog is inserted into `while` / `for` in the code blocks generate, and stops loops that keep running for 3 seconds or more (in preview and in exported HTML).
 - Added `api.settings` (declare a MOD's setting items and edit them from the "Settings" button in the MOD list; saved in the browser) and `api.dialog` (`alert` / `confirm` / `prompt` / `form`; permission `ui`) to the MOD API (MOD API 1.3.0).
 - The name `AnimationApp` inside a MOD's code is now fixed to that MOD's gateway, so permissions, logging and error isolation also apply after a `setTimeout` or an `await`.
 - Added the MOD API type definitions `docs/mod-api.d.ts` (completion and type checking in the editor).

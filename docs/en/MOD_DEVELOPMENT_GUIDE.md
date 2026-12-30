@@ -45,9 +45,18 @@ A MOD ID may contain only letters, digits, and underscores.
 | `apiVersion` | Optional. The range of MOD API versions the MOD requires (e.g. `">=1.2"`) |
 | `permissions` | Optional. The operations the MOD uses (e.g. `["ui", "shapes.read"]`). Undeclared operations are stopped |
 | `dependencies` | Optional. The other MODs it depends on (e.g. `{ "base_mod": "^1.0" }`) |
+| `isolation` | Optional. `"sandbox"` runs the MOD in a place isolated from the app (`permissions` is required) |
+| `updateUrl` | Optional. Where to check for updates (https). It is queried only when the user presses "Check for updates" |
 
 The file may be named either `mod.json` or `manifest.json`.
 For `apiVersion`, `permissions`, and `dependencies`, see [MOD permissions, namespaces, error isolation, logs, and dependencies](./MOD_API_REFERENCE.md#mod-permissions-namespaces-error-isolation-logs-and-dependencies) in MOD_API_REFERENCE.md. Note that permissions are not a sandbox.
+
+The following are also available (see the matching sections of [MOD_API_REFERENCE.md](./MOD_API_REFERENCE.md) for details):
+
+- **Sandbox MODs** (`isolation: "sandbox"`): run isolated from the screen, storage, and networking. See "Sandbox MODs (isolation)".
+- **Signing and checksums**: you can sign a ZIP with `tools/mod-sign.mjs`. See "Distribution: checksums, signatures, and updates".
+- **Revoking permissions**: users can later turn off permissions from the "Permissions" button in the MOD list. See "Revoking permissions later".
+- **Update checks** (`updateUrl`): see "Distribution: checksums, signatures, and updates".
 The `level` / `enabled` fields are accepted but currently not read
 (see [MOD_SDK.md](./MOD_SDK.md) for details).
 

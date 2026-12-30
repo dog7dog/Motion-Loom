@@ -32,6 +32,10 @@ interface ModManifest {
   permissions?: ModPermission[];
   /** 依存するMOD。`{ id: 範囲 }` または id の配列 */
   dependencies?: Record<string, string> | string[];
+  /** `"sandbox"` で、本体から隔離された場所（iframe の中の Worker）で動く。`permissions` が必須で `network` は使えない。API の戻り値はすべて Promise になり、画面を描くAPI・blocks・libraries は使えない */
+  isolation?: "sandbox";
+  /** 更新の確認先（https）。MOD一覧の「更新を確認」で、利用者が押したときだけ `{ version, url?, notes?, sha256? }` を読みに行く */
+  updateUrl?: string;
   /** 外部ライブラリの宣言（`libraries.declare` と同じ扱い） */
   libraries?: Record<string, ModLibraryOptions> | (ModLibraryOptions & { id: string })[];
 }
@@ -292,6 +296,8 @@ interface ModEventMap {
   exportEnd: { type: "exportEnd"; format: string; ok: boolean; name?: string; error?: string };
   modEnable: { type: "modEnable"; id: string; reason: "toggle" | "uninstall" };
   modDisable: { type: "modDisable"; id: string; reason: "toggle" | "uninstall" };
+  /** `api.data` の中身が変わった（`key` はまとめて変えたとき null。`source: "undo"` は元に戻す／やり直す） */
+  dataChange: { type: "dataChange"; modId: string; key: string | null; source: "set" | "setAll" | "remove" | "clear" | "undo" };
 }
 type ModEventType = keyof ModEventMap;
 
@@ -422,12 +428,13 @@ type ModDataStatus = "ok" | "needsMigration" | "newer" | "missingMod" | "none";
 
 /** MOD 専用データ（.mlc の modData に保存）。権限: data（他のMODは data.others）。値は JSON にできるものだけ・1MODあたり1MB */
 interface ModDataApi {
-  set(modId: string, key: string, value: unknown): void;
-  setAll(modId: string, obj: Record<string, unknown>): void;
+  /** 元に戻せる変更になる（同じキーの連続は1回にまとまる）。`{ undo: false }` で履歴に積まない */
+  set(modId: string, key: string, value: unknown, opts?: ModDataOptions): void;
+  setAll(modId: string, obj: Record<string, unknown>, opts?: ModDataOptions): void;
   /** コピーを返す。key 省略でそのMODの全データ */
   get<T = any>(modId: string, key?: string, fallback?: T): T;
-  remove(modId: string, key: string): boolean;
-  clear(modId: string): void;
+  remove(modId: string, key: string, opts?: ModDataOptions): boolean;
+  clear(modId: string, opts?: ModDataOptions): boolean;
   has(modId: string, key?: string): boolean;
   /** データのあるMODの id 一覧 */
   list(): string[];
@@ -585,10 +592,20 @@ interface ModLogApi {
 
 interface ModLogEntry { t: number; level: "info" | "warn" | "error" | "debug" | (string & {}); msg: string }
 
+interface ModDataOptions {
+  /** false なら Undo の履歴に積まない（MODの内部状態など） */
+  undo?: boolean;
+}
+
 interface ModInfoResult {
   id: string;
   strict: boolean;
+  /** いま使える権限（利用者が外したものを除く） */
   permissions: ModPermission[];
+  /** mod.json で宣言した権限 */
+  declaredPermissions: ModPermission[];
+  /** 権限を確認する対象か（宣言したMOD、または利用者が権限を絞ったMOD） */
+  restricted: boolean;
   suspended: boolean;
   reason?: string;
   errorCount: number;

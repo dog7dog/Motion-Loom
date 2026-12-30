@@ -434,6 +434,7 @@ api.eventTypes;                         // list of available event names
 | `previewStart` / `previewStop` | Entered / left the Canvas tab (preview) | — |
 | `exportStart` / `exportEnd` | HTML export started / finished | `format`; `exportEnd` also has `ok` (`name` on success, `error` on failure) |
 | `modEnable` / `modDisable` | A MOD was enabled, disabled, or uninstalled | `id`, `reason` (`toggle` / `uninstall`) |
+| `dataChange` | The contents of `api.data` changed (`set` / `setAll` / `remove` / `clear`, undo / redo) | `modId`, `key` (`null` when several keys changed at once), `source` (`set` / `setAll` / `remove` / `clear` / `undo`) |
 
 - Shape and selection events are detected by diffing against the previous state after each redraw (checked once per frame).
   Changes from Undo/Redo and from other MODs are reported too. **While subscribed, projects with a very large number of shapes become slightly slower.**
@@ -472,7 +473,11 @@ api.data.registerMigration("my_mod", {
 - If the project is opened where the MOD is not installed, the data is kept rather than discarded and survives re-saving.
   A MOD that stored data is treated as a "required MOD", and opening the project without it shows a warning.
 - Older files without `modData` open as before. Corrupted entries are ignored. Creating a new project clears the data.
-- **Not covered by Undo/Redo** (it is stored separately from shapes). Calling `set` marks the project as "unsaved".
+- **Covered by Undo/Redo.** `set` / `setAll` / `remove` / `clear` can be undone with ⌘Z and redone, just like shape changes.
+  Consecutive changes to the same key (such as dragging a slider) are merged into one step. Called inside `api.scene.transaction(fn)`, they become **a single Undo step** together with the shape changes.
+  For values you do not want undone, such as a MOD's internal state, pass `{ undo: false }` as the last argument (`api.data.set(modId, key, value, { undo: false })`). A `set` that does not change the value does nothing.
+  `dataChange` (`source: 'undo'`) is also delivered after an undo / redo, so update any values your MOD's UI mirrors there.
+- Calling `set` marks the project as "unsaved".
 
 ---
 
@@ -560,6 +565,10 @@ Give `type` a name that is unique (`mod_<MOD name>_…` is recommended). If it c
 
 ---
 
+**Loop runaway guard**: If the JS produced by a block's `code` / `wrap` / `runtime` contains `while (…)` or `for (a; b; c)`, the app automatically inserts a watchdog (`__modLp`) into the loop condition
+(this applies to both the preview and the exported HTML). If the same loop, which contains no `await`, keeps running for **3 seconds or more**, it throws an exception and stops (a loop that contains `await` is recounted each time it yields, so it is not stopped).
+`for…of` / `for…in`, recursion, `forEach`, and `setInterval` are not covered. If the code cannot be parsed, the original code is used without protection and a warning is written to the log.
+
 ## MOD permissions, namespaces, error isolation, logs, and dependencies
 
 > **Important caveat**: A MOD is JavaScript that the user installs, and in the browser it runs with the same privileges as the app itself. The "permissions" here are
@@ -582,6 +591,8 @@ You can write the following fields in `mod.json` (all optional; existing MODs th
 |---|---|
 | `apiVersion` | The range of MOD API versions required (`api.apiVersion`, currently `1.3.0`). A MOD that does not satisfy it cannot be installed, and at startup it is stopped with a reason. Ranges can be `*`, `1.2`, `^1.0`, `~1.2`, `>=1.0 <2`, etc. |
 | `permissions` | A declaration of the operations the MOD uses. **Only for MODs that write it**, operations that are not declared are stopped (`ModPermissionError`) and id namespaces are also checked. MODs that omit it keep full access as before (no checks) |
+| `isolation` | Write `"sandbox"` to run the MOD in a place isolated from the app (`permissions` is required; `network` cannot be used). See "Sandbox MODs" |
+| `updateUrl` | Where to check for updates (https). It is queried only when the user presses "Check for updates" in the MOD list. See "Distribution" |
 | `dependencies` | The ids and version ranges of the MODs it depends on (`{ "base_mod": "^1.0" }` or `["base_mod"]`). A MOD whose dependency is missing or does not match cannot be installed, and at startup dependencies are run first. When you uninstall a MOD that others depend on, the dependent MODs are listed |
 
 **Permissions**
@@ -683,6 +694,103 @@ const r = await api.dialog.form({ title: 'Make stars', fields: [
 ] });
 if (r) makeStars(r.n, r.col);
 ```
+
+## Revoking permissions later
+
+From the "Permissions" button in the MOD list, the **user can later** turn off permissions a MOD may use (for a MOD that declares them, from within the declared permissions; for a legacy MOD without `permissions`, from the full set).
+
+- An operation that needs a revoked permission is stopped with `ModPermissionError` when used (the log records "the user has not allowed the permission").
+- Revoking `events` / `physics` **immediately unsubscribes** that MOD's subscriptions. Buttons and the like it added to the screen disappear on reload.
+- A legacy MOD is treated as "permissions are checked" from the moment a permission is revoked, and shape reads become copies (when `shapes.write` is revoked). Namespace checks apply only to MODs that declare permissions.
+- The setting is stored in the user's browser, per MOD. "Reset to defaults" or allowing everything restores it.
+- In `api.getModInfo(modId)`, `permissions` is the set of permissions currently usable (revoked ones excluded), and `declaredPermissions` is the set the MOD declared.
+
+---
+
+## Distribution: checksums, signatures, and updates
+
+**Confirmation at install time**: When you install a MOD that matches any of the following, its contents are shown for confirmation.
+
+- It declares permissions (`permissions`), it has a signature, it has `isolation: "sandbox"`, or a MOD with the same id is already installed (an update).
+
+The confirmation shows the MOD's name and version, its permissions, **what the update does** (`ver 1.0.0 → ver 1.1.0 (newer version)` / same version / reverting to an older version), the signature status, and the ZIP's **SHA-256**.
+You can compare the SHA-256 with the value the distributor publishes. A MOD that is installed for the first time with neither a signature nor a permission declaration is installed without confirmation, as before.
+
+**Signature (optional)**: ECDSA (P-256 / secp256r1) + SHA-256. Put `signature.json` at the root of the ZIP (next to `mod.json`).
+
+```json
+{ "format": 1, "alg": "ECDSA-P256-SHA256", "publisher": "Publisher name",
+  "publicKey": "Public key (base64 of SPKI DER)", "signature": "Signature (base64 of the 64-byte r‖s)" }
+```
+
+What is signed is the following string (UTF-8). It lets you confirm that all the MOD's files, its id, and its publisher belong to the key's owner. Changing even one character makes it invalid.
+
+```
+WAM-MOD-SIGNATURE-1
+id: <id in mod.json>
+publisher: <publisher name>
+<SHA-256 of each file (hex)>  <relative path inside the ZIP>      <- in ascending path order; excluding signature.json, __MACOSX, and files starting with "."
+```
+
+- **If the signature is invalid** (contents tampered with, public key swapped, corrupted signature), installation is stopped. A MOD without a signature can still be installed, as before.
+- **Who owns the key** cannot be told from the signature alone. Compare the "key fingerprint" in the confirmation dialog with the value the distributor publishes. For a publisher you see for the first time, ticking the checkbox remembers it as a **trusted publisher**.
+- **Update protection**: If the previous version had a signature but this one does not, or the key differs from the previous version, a warning is shown and you are asked to confirm (against impersonation and takeover). A warning is also shown when reverting to an older version.
+- "Info" in the MOD list shows the checksum, signature, fingerprint, and install date and time (you can also remove trust in a publisher there).
+- Signing and verification use the browser's `crypto.subtle`. In environments where it is unavailable (for example, when the page is opened over http), checksums and signatures cannot be checked.
+
+**Signing tool** (`tools/mod-sign.mjs`; requires Node.js 18 or later and `npm i jszip`):
+
+```
+node tools/mod-sign.mjs keygen mykey                                  # mykey.private.pem (private key; never hand it out) and mykey.public.json (safe to publish)
+node tools/mod-sign.mjs sign my_mod/ --key mykey.private.pem --publisher "Your name"   # signs a folder or .zip and creates my_mod.zip
+node tools/mod-sign.mjs verify my_mod.zip                             # verifies the signature and the key fingerprint
+node tools/mod-sign.mjs hash my_mod.zip                               # SHA-256 of the ZIP (to put on the distribution page)
+```
+
+**Checking for updates**: If you write `"updateUrl": "https://…/latest.json"` in `mod.json`, a "Check for updates" button appears in the MOD list. Only when the user presses it and confirms the URL it will query,
+the app reads `{ "version": "1.2.0", "url": "https://…/my_mod.zip", "notes": "What changed", "sha256": "…" }` (https only, no cookies or Referer sent, aborted after 8 seconds).
+**It never checks automatically.** If a newer version exists, the download location and SHA-256 are shown; download the ZIP yourself and install it again (the confirmation at install time lets you compare the checksum). The server must allow CORS.
+
+---
+
+## Sandbox MODs (isolation)
+
+A MOD whose `mod.json` has `"isolation": "sandbox"` and `"permissions": [...]` runs in a **separate place** from the app's page.
+A normal MOD runs with the same privileges as the app, so permission checks only take effect at the "MOD API entry point" (it can touch `window` and `document` directly). A sandbox MOD is isolated by browser mechanisms.
+
+```
+App page ──(postMessage)── isolated iframe (sandbox="allow-scripts", CSP that forbids networking)
+                             └─ Worker … the MOD's code runs here
+```
+
+| | Sandbox MOD |
+|---|---|
+| The screen (`window` / `document`), `localStorage`, the app's variables | **Cannot be touched** (they do not exist inside a Worker; the iframe's origin is `null`) |
+| Networking (`fetch` / XHR / WebSocket / `importScripts`) | **Blocked by the browser** (CSP `default-src 'none'`). The `network` permission cannot be used |
+| `eval` / `new Function` | Not available |
+| Infinite loops | Only the Worker freezes. If it does not respond for **5 seconds**, the app stops the whole Worker (the MOD list shows "Stopped" with the reason) |
+| MOD API calls | Only those that pass the allowlist and permission checks. **Every return value is a Promise** and a copy is returned (you cannot hold the real object) |
+| Messages per second | Up to 3000 (stopped if exceeded) |
+
+**Available API**: `on` / `once` (the return value is a function that unsubscribes), `toast` / `setStatus` / `redraw`, reading and writing shapes and layers (`getSelected` `getLayers` `getObjectsBy*` `getSceneSnapshot` `addShape` `addObject` `updateObject` `removeObject` `setSelectedPatch` `createLayer`, and others),
+`scene.*` / `physics.*` / `data.*` / `settings.*` / `dialog.*`, `registerFileMenuItem` (only the text of `{ id, label, icon, onClick }`; the id must start with the MOD name), `log.*`, and `modId` / `apiVersion` / `eventTypes`.
+**Unavailable API**: anything that draws on the screen or passes DOM (`registerUI` `registerTool` `registerBrush` `registerShapeType` `registerThreeRenderer` `getUIArea` `getAsset`), `blocks.*` and `registerTriggerBlock` / `registerActionBlock`, and `libraries.*`. Calling them is rejected with `ModSandboxUnsupported`.
+`style` and `assets` cannot be bundled (they are not loaded).
+
+```js
+// main.js (runs inside the Worker; writing window.AnimationApp refers to the same thing)
+const id = AnimationApp.modId;
+AnimationApp.on('shapeAdd', async e => {
+  const n = ((await AnimationApp.data.get(id, 'count')) || 0) + 1;
+  await AnimationApp.data.set(id, 'count', n);
+  AnimationApp.toast('ti-plus', 'Shape number ' + n);
+});
+AnimationApp.registerFileMenuItem({ id: id + '_reset', label: 'Reset count', icon: 'ti-refresh', onClick: () => AnimationApp.data.set(id, 'count', 0) });
+```
+
+> **How safe is it**: It is isolated from the screen, storage, networking, and the app's variables, but this is a protection built on browser mechanisms, not "absolutely safe".
+> For example, browsers have communication channels that a CSP cannot block, such as WebRTC. The basic rule is not to install MODs you do not trust.
+> Only a "sandbox MOD" is isolated; a legacy MOD without `isolation` runs in the same place as the app, as before.
 
 ---
 
