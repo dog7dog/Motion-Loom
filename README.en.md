@@ -455,7 +455,7 @@ Provided as a documentation site under `docs/`.
 - **42 samples** (File > Open sample (ファイル > サンプルを開く)): UI parts (button, hover card, hamburger, FAQ, toggle, modal, dropdown, FAB, card flip) / Websites (product page, portfolio, cafe, cosmetics, IT company, photo gallery, app intro) / Animation effects (fade-in title, loader, motion logo, bubble background, dashboard, opening) / Scroll (scroll reveal, parallax, scroll-linked story) / Materials, physics, destruction (17 works). Includes keyword search, difficulty and category filters, and a "Recommended" mark for beginners. All are built from ordinary shapes and blocks only, and also work as exported HTML.
 - Choosing New / Open / Sample with unsaved changes shows a confirmation. Opening a broken file keeps your current work.
 - **Safe mode**: `index.html?nomods=1` starts without running MODs (they remain in the MOD list as "Stopped" and can be deleted). `index.html?noai=1` starts without running AI code.
-- **Version**: currently `1.0.0-rc.3` (release candidate). See Help ❓ > About (バージョン情報); the changelog is [CHANGELOG.md](CHANGELOG.md) (Japanese). The version is managed centrally in `AppCore/core/version.js`.
+- **Version**: currently `1.0.0-rc.4` (release candidate). See Help ❓ > About (バージョン情報); the changelog is [CHANGELOG.md](CHANGELOG.md) (Japanese). The version is managed centrally in `AppCore/core/version.js`.
 - **Documentation**: [Quick Start](docs/en/QUICKSTART.md) / [User Manual](docs/en/USER_MANUAL.md) (includes shortcuts, FAQ, and troubleshooting) / [Release Readiness](docs/RELEASE_READINESS.md) (Japanese) / [Known Issues](docs/en/KNOWN_ISSUES.md)
 
 ## 🧪 Tests

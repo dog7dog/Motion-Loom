@@ -1,4 +1,4 @@
-# Known Issues and Limitations (1.0.0-rc.3)
+# Known Issues and Limitations (1.0.0-rc.4)
 
 [日本語](../KNOWN_ISSUES.md) | English
 

@@ -4,7 +4,9 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The product version is managed in `AppCore/core/version.js` (it is separate from the `.mlc` file format version, `schemaVersion`, the MOD API version, and external library versions).
 
-## [Unreleased]
+## [1.0.0-rc.4] - 2026-12-30
+Release candidate extending the MOD API to 1.4.0 (sandboxed MODs, signing, revocable permissions, custom tabs, and more).
+Product version set to 1.0.0-rc.4. The `.mlc` format version is unchanged.
 
 ### Added
 - Added custom tabs `api.tabs` to the MOD API (`register` / `unregister` / `open` / `getActive` / `list` / `onChange` / `getContainer`), the `tabChange` event and the `tabs` permission. Sample: `mod-samples/tab_notes`.

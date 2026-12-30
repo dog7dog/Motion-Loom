@@ -4,7 +4,9 @@
 
 形式は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) に準じます。製品バージョンは `AppCore/core/version.js` で管理します（`.mlc` のファイル形式バージョン・`schemaVersion`・MOD APIバージョン・外部ライブラリのバージョンとは別物です）。
 
-## [未リリース]
+## [1.0.0-rc.4] - 2026-12-30
+MOD API を 1.4.0 まで拡充したリリース候補（サンドボックスMOD・署名・権限の取り消し・独自タブなど）。
+製品バージョンを 1.0.0-rc.4 に。`.mlc` の形式バージョンは変更なし。
 
 ### 追加
 - MOD API に 独自のタブ `api.tabs`（`register` / `unregister` / `open` / `getActive` / `list` / `onChange` / `getContainer`）と、`tabChange` イベント、権限 `tabs` を追加。サンプル `mod-samples/tab_notes`。
