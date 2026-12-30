@@ -19,6 +19,7 @@
       <a class="app-link" href="../index.html">アプリへ戻る</a>
     </div>
   </header>
+  <p class="lang-switch" style="text-align:right;font-size:0.85em;margin:8px 16px 0;"><strong>JA</strong> | <a href="en/api.html">EN</a></p>
 
   <div class="doc-layout">
     <nav class="doc-toc" aria-label="ページ内目次">
@@ -626,9 +627,14 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["アプリの準�
         <h3>名前空間</h3>
         <p><code>permissions</code> を書いたMODのみ。<code>registerTool</code> / <code>registerBrush</code> / <code>registerUI</code> / <code>registerFileMenuItem</code> / <code>registerShapeType</code> / <code>registerTriggerBlock</code> / <code>registerActionBlock</code> / <code>blocks.register</code> / <code>blocks.registerCategory</code> の id は、MOD名で始めます（<code>my_mod_xxx</code> または <code>mod_my_mod_xxx</code>。<code>.</code> <code>:</code> <code>-</code> 区切りも可）。違うと <code>ModNamespaceError</code>。<code>data</code> は自分のMOD名以外を指すと（<code>data.others</code> が無ければ）止まります。</p>
         <h3>エラーの隔離と停止</h3>
-        <p>すべてのZIP MODに効きます。MODが渡したコールバック（ツール・ブラシ・図形の描画・UI・ブロックの <code>code</code> など、<code>api.on</code> / <code>physics.on</code> のハンドラー、<code>data</code> の移行）が例外を投げても、本体には波及せず、そのMODのログに記録されます。<strong>10秒のうちに5回続くと、そのMODを停止</strong>します（購読の解除・以後のコールバック停止）。MOD一覧に「エラーで停止中」と理由が出て、再読み込みで復帰します。</p>
+        <p>すべてのZIP MODに効きます。MODが渡したコールバック（ツール・ブラシ・図形の描画・UI・ブロックの <code>code</code> など、<code>api.on</code> / <code>physics.on</code> のハンドラー、<code>data</code> の移行）が例外を投げても、本体には波及せず、そのMODのログに記録されます。<strong>10秒のうちに5回続くと、そのMODを停止</strong>します（購読の解除・以後のコールバック停止）。MOD一覧に「エラーで停止中」と理由が出て、再読み込みで復帰します。<code>async</code> のコールバックの失敗（Promise の reject）も同じように数え、1回の処理が <strong>250ms を超える</strong>ときもエラーと同じ扱いです（長く続くと画面が固まるため）。</p>
         <h3>ログ</h3>
         <p><code>api.log.info / warn / error / debug(...)</code> は、そのMOD専用のログ（直近200件）に残り、コンソールにも出ます。MOD一覧の「ログ」ボタンで見られ、コピーできます。<code>api.getModLogs(modId)</code> / <code>api.getModInfo(modId)</code>（権限・停止状態・エラー数）でも読めます。</p>
+        <h3>窓口の保護</h3>
+        <p><code>permissions</code> を書いたMODのみ。本体のAPI（<code>AnimationApp.registerUI = ...</code>、<code>delete AnimationApp.toast</code>、<code>physics.xxx = ...</code> など）は書き換えられません（<code>ModPermissionError</code>）。新しい名前の代入は、そのMOD専用の置き場に入り、他のMODや本体には影響しません。<code>permissions</code> を書かない従来のMODは、これまでどおり書き換えられますが、ログに警告が残ります。</p>
+        <p><code>shapes.read</code> だけで <code>shapes.write</code> を持たないMODには、<code>getSelected</code> / <code>getLayers</code> / <code>getObjectsBy*</code> / <code>getSceneSnapshot</code> / <code>scene.find・get・…</code> の結果と、<code>api.on</code> で届くイベントの中身が<strong>複製</strong>で渡されます（書き換えても本物には届かない）。<code>shapes.write</code> を宣言すると本物の参照が渡ります。</p>
+        <h3>そのほかの上限</h3>
+        <p>すべてのMODに効きます。<code>api.log</code> は1秒あたり100件まで（超えた分は省略され、ログに残る）。インストール時、mod.json の <code>id</code> は半角の英数字・<code>_</code> <code>-</code> <code>.</code> だけ（英数字から始め、64文字以内）、ZIPは30MBまで・ファイルは500個まで・展開後80MBまで、<code>..</code> を含むパスは取り込まれません。</p>
         <h3>MODの窓口</h3>
         <p>MODの <code>main.js</code> を実行している<strong>間だけ</strong>、<code>window.AnimationApp</code> はそのMOD専用の窓口になります（<code>api.modId</code> と <code>api.log</code> が増える）。<code>main.js</code> の先頭で <code>const api = window.AnimationApp;</code> として持っておいてください（あとから非同期で <code>window.AnimationApp</code> を参照すると、窓口を通らない本物が返ります）。</p>
       </section>

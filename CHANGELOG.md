@@ -1,10 +1,13 @@
 # 更新履歴
 
+日本語 | [English](docs/en/CHANGELOG.md)
+
 形式は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) に準じます。製品バージョンは `AppCore/core/version.js` で管理します（`.mlc` のファイル形式バージョン・`schemaVersion`・MOD APIバージョン・外部ライブラリのバージョンとは別物です）。
 
 ## [未リリース]
 
 ### 追加
+- MOD API の堅牢化: 権限を宣言したMODは本体のAPIを書き換えられない／読み取り専用（`shapes.read` のみ）のMODには結果とイベントの複製を渡す／`async` コールバックの失敗と250msを超える遅い処理もエラーとして数え、続くと停止／`api.log` は1秒100件まで／インストール時に MOD の `id`（英数字・`_-.`、64文字以内）・ZIPのサイズ（30MB）・ファイル数（500）・展開後サイズ（80MB）を検査。
 - MOD API に コーディングブロックの拡張 `api.blocks`（独自カテゴリ・動作／値／条件／イベントブロックと独自のJS生成。書き出しHTMLでも動く。構文チェック・エラー隔離・MOD未導入でもブロックを保持）を追加。
 - MOD の `mod.json` に `apiVersion` / `permissions` / `dependencies` を追加（任意）。権限の確認と実行時の制限、id の名前空間、MODごとのエラー隔離と自動停止、MOD専用ログ（`api.log`、MOD一覧の「ログ」）、依存MODの読み込み順とアンインストール時の警告。`permissions` を書かない従来のMODは、これまでどおり動く。これは MOD API の入口での制限で、安全な隔離（サンドボックス）ではない。
 - MOD API に ライフサイクルイベント `api.on / off / once`（作品の新規・保存・読み込み、図形の追加・変更・削除、選択、プレビュー、書き出し、MODの有効化・無効化）、MOD専用データ `api.data`（`.mlc` の `modData` に保存。移行・MOD未導入時の保持に対応）、図形・レイヤーの一括操作と1回のUndoにまとめる `api.scene.transaction` を追加。既存のAPIと既存の .mlc は変更なし。

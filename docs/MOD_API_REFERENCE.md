@@ -604,9 +604,16 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["アプリの準�
 **エラーの隔離と停止**（すべてのZIP MODに効く）: MODが渡したコールバック（ツール・ブラシ・図形の描画・UI・ブロックの `code` など、`api.on` / `physics.on` のハンドラー、`data` の移行）が例外を投げても、
 本体には波及せず、そのMODのログに記録されます。**10秒のうちに5回続くと、そのMODを停止**します（購読の解除・以後のコールバック停止）。
 MOD一覧に「エラーで停止中」と理由が出て、再読み込みで復帰します。
+`async` のコールバックが失敗（Promise が reject）した場合も同じように数えます。また、1回の処理が **250ms を超える**とエラーと同じ扱いで数えます（長く続くと画面が固まるため）。
 
 **ログ**: `api.log.info / warn / error / debug(...)` は、そのMOD専用のログ（直近200件）に残り、コンソールにも出ます。
 MOD一覧の「ログ」ボタンで見られ、コピーできます。`api.getModLogs(modId)` / `api.getModInfo(modId)`（権限・停止状態・エラー数）でも読めます。
+
+**窓口の保護**（`permissions` を書いたMODのみ）:
+- 本体のAPI（`AnimationApp.registerUI = ...` や `delete AnimationApp.toast`、`physics.xxx = ...` など）は書き換えられません（`ModPermissionError`）。新しい名前の代入は、そのMOD専用の置き場に入り、他のMODや本体には影響しません。`permissions` を書かない従来のMODは、これまでどおり書き換えられますが、ログに警告が残ります。
+- 「図形を読む」権限（`shapes.read`）だけで `shapes.write` を持たないMODには、`getSelected` / `getLayers` / `getObjectsBy*` / `getSceneSnapshot` / `scene.find・get・…` の結果と、`api.on` で届くイベントの中身が**複製**で渡されます（書き換えても本物には届かない）。`shapes.write` を宣言すると本物の参照が渡ります。
+
+**そのほかの上限**（すべてのMODに効く）: `api.log` は1秒あたり100件まで（超えた分は省略され、そのことがログに残る）。インストール時、mod.json の `id` は半角の英数字・`_` `-` `.` だけ（英数字から始め、64文字以内）、ZIPは30MBまで・ファイルは500個まで・展開後80MBまで、`..` を含むパスは取り込まれません。
 
 **MODの窓口**: MODの `main.js` を実行している**間だけ**、`window.AnimationApp` はそのMOD専用の窓口になります（`api.modId` と `api.log` が増える）。
 `main.js` の先頭で `const api = window.AnimationApp;` として持っておいてください（あとから非同期で `window.AnimationApp` を参照すると、窓口を通らない本物が返ります）。

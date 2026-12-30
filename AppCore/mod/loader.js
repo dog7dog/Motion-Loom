@@ -185,13 +185,19 @@ function _showZipSecurityWarning(filename, onConfirm, onCancel) {
 
 // ── ZIPインストール処理 ───────────────────────────────────────
 
+// MODのインストール上限（安全のため）。idは英数字・_ - . のみ
+const MOD_LIMITS = { zipBytes: 30 * 1048576, unpackedBytes: 80 * 1048576, files: 500, idPattern: /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/ };
+
 async function _doInstallZipMod(file) {
   setStatus('MODをインストール中...');
   try {
     if (typeof JSZip === 'undefined') throw new Error('JSZip が読み込まれていません');
 
+    // 大きすぎるZIPは読み込まない（メモリを食い潰さないため）
+    if (file.size > MOD_LIMITS.zipBytes) { await mlcAlert({ title: 'MODをインストールできません', message: 'ZIPが大きすぎます（上限 ' + Math.round(MOD_LIMITS.zipBytes / 1048576) + ' MB）。' }); setStatus('MODインストール失敗'); return; }
     const buffer = await file.arrayBuffer();
     const zip    = await JSZip.loadAsync(buffer);
+    if (Object.keys(zip.files).length > MOD_LIMITS.files) { await mlcAlert({ title: 'MODをインストールできません', message: 'ZIPの中のファイルが多すぎます（上限 ' + MOD_LIMITS.files + ' 個）。' }); setStatus('MODインストール失敗'); return; }
 
     // マニフェストを探す（ルート優先、サブディレクトリ対応）。
     // ファイル名は mod.json / manifest.json のどちらでもよい
@@ -225,6 +231,7 @@ async function _doInstallZipMod(file) {
     catch (e) { await mlcAlert({ title: 'MODをインストールできません', message: 'mod.json の解析に失敗しました: ' + e.message }); return; }
 
     if (!manifest.id) { await mlcAlert({ title: 'MODをインストールできません', message: 'mod.json に id が指定されていません。' }); return; }
+    if (!MOD_LIMITS.idPattern.test(String(manifest.id))) { await mlcAlert({ title: 'MODをインストールできません', message: 'mod.json の id「' + manifest.id + '」は使えません。半角の英数字・「_」「-」「.」だけで、英数字から始め、64文字以内にしてください。' }); return; }
 
     // 全ファイルを展開（rootPrefix を除いた相対パスに正規化）
     const files   = {};
@@ -235,6 +242,7 @@ async function _doInstallZipMod(file) {
       if (isJunk(relPath)) return;
       const normPath = rootPrefix ? relPath.replace(rootPrefix, '') : relPath;
       if (!normPath) return;
+      if (normPath.split('/').includes('..')) return; // 親ディレクトリを指すパスは取り込まない
       const ext  = (normPath.split('.').pop() || '').toLowerCase();
       const type = _isBinExt(ext) ? 'base64' : 'text';
       pending.push(
@@ -246,6 +254,9 @@ async function _doInstallZipMod(file) {
       );
     });
     await Promise.all(pending);
+    // 展開後の合計サイズ（ZIP爆弾対策）
+    const totalBytes = Object.values(files).reduce((n, c) => n + c.length, 0);
+    if (totalBytes > MOD_LIMITS.unpackedBytes) { await mlcAlert({ title: 'MODをインストールできません', message: '展開後のサイズが大きすぎます（上限 ' + Math.round(MOD_LIMITS.unpackedBytes / 1048576) + ' MB）。' }); setStatus('MODインストール失敗'); return; }
 
     // MOD APIのバージョン・依存MODを確かめ、権限を宣言しているMODは求める権限を見せて確認する
     if (window.mlcModGuard) {

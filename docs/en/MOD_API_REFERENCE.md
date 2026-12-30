@@ -606,6 +606,7 @@ You can write the following fields in `mod.json` (all optional; existing MODs th
 
 **Error isolation and shutdown** (applies to all ZIP MODs): If a callback a MOD passed in (tools, brushes, shape rendering, UI, a block's `code`, handlers for `api.on` / `physics.on`, or a `data` migration) throws,
 it does not spread to the app and is recorded in that MOD's log. **If this happens 5 times within 10 seconds, the MOD is stopped** (its subscriptions are removed and its callbacks no longer run).
+A failing `async` callback (a rejected Promise) is counted the same way. A single call that takes **longer than 250 ms** is also counted as an error, because long calls freeze the screen.
 The MOD list shows "Stopped due to errors" with the reason, and reloading brings it back.
 
 **Logs**: `api.log.info / warn / error / debug(...)` is kept in that MOD's own log (the most recent 200 entries) and also printed to the console.
@@ -613,6 +614,13 @@ You can view and copy it with the "Log" button in the MOD list. You can also rea
 
 **The MOD's own handle**: Only **while your `main.js` is running**, `window.AnimationApp` is a handle dedicated to that MOD (it adds `api.modId` and `api.log`).
 Keep it at the top of `main.js` with `const api = window.AnimationApp;` (if you look up `window.AnimationApp` later, asynchronously, you get the real object, which bypasses the handle).
+
+**Protecting the window** (only for MODs that declare `permissions`):
+- The app's API cannot be overwritten (`AnimationApp.registerUI = ...`, `delete AnimationApp.toast`, `physics.xxx = ...`, and so on; `ModPermissionError`). Assigning a new name goes into a per-MOD store and does not affect other MODs or the app. Legacy MODs without `permissions` can still overwrite as before, but a warning is logged.
+- A MOD that has `shapes.read` but not `shapes.write` receives **copies** of what `getSelected` / `getLayers` / `getObjectsBy*` / `getSceneSnapshot` / `scene.find・get・…` return, and of the contents of events delivered through `api.on` (changing them does not reach the real data). Declare `shapes.write` to get the real references.
+
+**Other limits** (apply to all MODs): `api.log` accepts up to 100 entries per second (the rest are omitted, and that is recorded in the log). At install time, the `id` in mod.json may contain only ASCII letters, digits, `_`, `-` and `.` (start with a letter or digit, up to 64 characters); the ZIP may be up to 30 MB, 500 files and 80 MB unpacked; paths containing `..` are not imported.
+
 
 ---
 

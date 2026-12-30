@@ -1,5 +1,7 @@
 # WEBAnimationMaker AI Framework
 
+日本語 | [English](en/AI_FRAMEWORK.md)
+
 WEBAnimationMaker にAIチャット機能を統合するフレームワークです。
 自然言語で指示すると、AIが Canvas API / Three.js / アプリ内部API のコードを生成し、
 プレビュー確認後にレイヤー適用・MOD化・エディタ送りができます。

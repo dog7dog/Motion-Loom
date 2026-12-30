@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Basic usage of WEBAnimationMaker">
+  <title>Tutorial - WEBAnimationMaker Docs</title>
+  <link rel="stylesheet" href="../docs.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="overview.html">WEBAnimationMaker Docs</a>
+      <nav class="tabs" aria-label="Documentation">
+        <a href="overview.html">Overview</a>
+        <a class="active" href="tutorial.html" aria-current="page">Tutorial</a>
+        <a href="api.html">API</a>
+      </nav>
+      <a class="app-link" href="../../index.html">Back to app</a>
+    </div>
+  </header>
+  <p class="lang-switch" style="text-align:right;font-size:0.85em;margin:8px 16px 0;"><a href="../tutorial.html">JA</a> | <strong>EN</strong></p>
+
+  <main>
+    <h1 class="page-title">Tutorial</h1>
+    <p class="lead">Try the basic operations: placing shapes, adding motion with blocks, and exporting.</p>
+
+    <section>
+      <h2>Getting started</h2>
+      <p>From the welcome screen on first launch, you can start an 8-step interactive tutorial (you can show it again any time from the ❓ at the top right). You can also start from one of the sample works (42 of them). For details, see the User Manual (docs/en/USER_MANUAL.md).</p>
+    </section>
+
+    <section>
+      <h2>Design tab: create shapes</h2>
+      <article class="step"><span class="step-number">1</span><div><h3>Create a shape</h3><p>Choose a rectangle, circle, or other tool from the tools on the right, then drag on the canvas.</p></div></article>
+      <article class="step"><span class="step-number">2</span><div><h3>Adjust the look</h3><p>Change fill color, stroke color, line width, corner radius, opacity, and more from the toolbar and the left panel.</p></div></article>
+      <article class="step"><span class="step-number">3</span><div><h3>Extend the page if needed</h3><p>Drag the bar at the bottom of the canvas downward to create a tall page.</p></div></article>
+    </section>
+
+    <section>
+      <h2>Coding tab: add motion</h2>
+      <article class="step"><span class="step-number">1</span><div><h3>Open the Coding tab</h3><p>Open the "Coding" tab at the top to get the Blockly (block programming) screen.</p></div></article>
+      <article class="step"><span class="step-number">2</span><div><h3>Place a trigger</h3><p>From the palette on the left, place a trigger block (with a hat shape) such as "when XX is clicked" in the workspace.</p></div></article>
+      <article class="step"><span class="step-number">3</span><div><h3>Connect actions</h3><p>Connect action blocks such as "scale" or "fade" under the trigger. The target to animate can be a different shape from the trigger's.</p></div></article>
+      <article class="step"><span class="step-number">4</span><div><h3>Check on the Canvas tab</h3><p>Open the "Canvas" tab at the top, and the motion you built runs as-is on the real DOM/CSS. You can also use the playback bar to advance partway and check.</p></div></article>
+    </section>
+
+    <section>
+      <h2>Move and break things with physics</h2>
+      <article class="step"><span class="step-number">1</span><div><h3>Choose a material and physics</h3><p>Select a rectangle or circle and open "Material and physics" in the properties. Choose a material (glass, wood, metal, etc.), set it to "dynamic" or "static", and apply.</p></div></article>
+      <article class="step"><span class="step-number">2</span><div><h3>Control it with blocks</h3><p>From "Physics", "Destruction / Durability", and "Rope / Spring" in the Coding tab, connect blocks for pushing, breaking, and tying with ropes under a trigger.</p></div></article>
+      <article class="step"><span class="step-number">3</span><div><h3>Try the samples</h3><p>Choose "Physics", "Materials", or "Destruction" under File &gt; Open sample to play with dominoes, pendulums, crumbling walls, and more right away.</p></div></article>
+    </section>
+
+    <section>
+      <h2>Export</h2>
+      <ol>
+        <li>Choose "Export HTML" from the File menu (the folder icon at the top left).</li>
+        <li>An HTML file with CSS/JS included is exported, identical to what runs on the Canvas tab.</li>
+        <li>To save your work itself, use "Save" (⌘S) in the File menu.</li>
+      </ol>
+      <div class="note">Use "Preview in new tab" (⌘P) to preview the same HTML that will be exported, right on the spot.</div>
+    </section>
+
+    <section>
+      <h2>AI assistant</h2>
+      <ol>
+        <li>Click "AI" in the toolbar.</li>
+        <li>Set up the AI service you want to use and your API key.</li>
+        <li>Describe what you want to build in plain language, or click a quick-action chip.</li>
+        <li>Check the generated code in the preview, then apply it.</li>
+      </ol>
+      <div class="note">Before applying, a safety check runs in a separate thread (infinite loops are not executed). Heavy shapes are stopped automatically during execution, and after an abnormal exit the app starts in "AI code stop mode". Generated code may contain mistakes, so review it before applying. API keys are stored in plain text in the browser, so do not use this on a shared computer.</div>
+    </section>
+
+    <section>
+      <h2>Adding a MOD</h2>
+      <ol>
+        <li>Click "MOD" in the toolbar.</li>
+        <li>Choose a ZIP file with "Install MOD".</li>
+        <li>Review the warning and install.</li>
+      </ol>
+      <div class="note">From the MOD list you can "Disable" or uninstall a MOD (both reload the page). If a MOD is causing problems, open <code>index.html?nomods=1</code>.</div>
+    </section>
+  </main>
+
+  <footer><div class="footer-inner">WEBAnimationMaker Documentation</div></footer>
+</body>
+</html>

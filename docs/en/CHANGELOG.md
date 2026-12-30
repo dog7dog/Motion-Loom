@@ -1,0 +1,74 @@
+# Changelog
+
+[日本語](../../CHANGELOG.md) | English
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The product version is managed in `AppCore/core/version.js` (it is separate from the `.mlc` file format version, `schemaVersion`, the MOD API version, and external library versions).
+
+## [Unreleased]
+
+### Added
+- MOD API hardening: a MOD that declares permissions cannot overwrite the app's API; a read-only MOD (`shapes.read` only) receives copies of results and events; failing `async` callbacks and calls slower than 250 ms are counted as errors and stop the MOD if they continue; `api.log` is limited to 100 entries per second; at install time the MOD `id` (letters, digits and `_-.`, up to 64 characters), ZIP size (30 MB), file count (500) and unpacked size (80 MB) are checked.
+- Added `api.blocks` to the MOD API, an extension of the coding blocks (custom categories; action / value / condition / event blocks and custom JS generation. Works in exported HTML too. Includes syntax checking, error isolation, and keeping blocks even when the MOD is not installed).
+- Added optional `apiVersion` / `permissions` / `dependencies` to a MOD's `mod.json`. This brings permission confirmation and runtime restrictions, id namespaces, per-MOD error isolation and automatic stopping, a MOD-specific log (`api.log`, "Log" in the MOD list), load order of dependent MODs, and a warning on uninstall. Existing MODs that do not declare `permissions` keep working as before. These are restrictions at the entrance of the MOD API, not safe isolation (a sandbox).
+- Added to the MOD API: lifecycle events `api.on / off / once` (project new / save / load, shape add / change / delete, selection, preview, export, MOD enable / disable), MOD-specific data `api.data` (stored in the `.mlc` `modData`; supports migration and preservation when the MOD is not installed), and `api.scene.transaction` for bulk shape / layer operations grouped into a single Undo. Existing APIs and existing .mlc files are unchanged.
+- Added `api.physics` to the MOD API (physics control, reading, and event subscription). Existing APIs are unchanged. See docs/MOD_API_REFERENCE.md for details.
+- Added the triggers "When the mouse pointer touches ○" and "When ○ touches △" (the motion runs once at the moment the pointer or shape touches; it runs once more if they separate and touch again).
+
+- Physics block "Set how ○ moves to ..." (free / no rotation / horizontal only / vertical only / spin in place only). "Reset to initial state" returns it to free.
+- Input blocks (new category "Input"): mouse button is pressed / ○ key is pressed / pointer is over ○ / ○ is touching △ (all yes/no), mouse X coordinate and Y coordinate (numbers). They can be combined with "if", "and/or", and "compare".
+
+### Fixed
+- Click hit-testing on the Design screen used "bounding rectangle + 6px" for all shapes, so circles and triangles could be selected outside their corners, and rotated shapes outside their outline. It now matches the actual shape (ellipse for circles, rotated rectangles, triangles and polygons, distance from the line for lines), and the margin is 4px.
+
+## [1.0.0-rc.3] - 2026-12-28
+A release candidate that adopts the physics, material, and destruction systems as official features.
+
+### Added
+- Rebuilt the **Materials and Physics dialog** (three sections: material, physical properties, destruction properties; thumbnails, preview, slider + numeric input, multiple selection, reset to defaults).
+- **16 materials + original fill** (added concrete, brick, plastic, ceramic, paper, carbon, marble, gold, copper, and styrofoam). Patterns are generated automatically and always reproduce the same result from material + seed.
+- **Destruction and durability**: durability stages 100→80→60→40→20→0% (cracks → chips → full break), per-material crack shapes and fragments, repair, on/off for cracks, chips, and automatic destruction, and fragment amount, lifetime, and strength.
+- **Ropes and springs**: rope thickness and color, spring stiffness and damping, cutting at a specified position, reconnecting, automatic detachment when the other end breaks, and a count limit (24).
+- **25 new physics blocks**: 9 events (broke, chipped, cracked, repaired, durability at or below ~%, rope cut, collided with a specific target, grabbed, released), 15 actions (change material / mass / density / friction / bounce, durability, heal, partial break, force, torque, angular velocity, pause / resume, rope / spring adjustment), and 15 values (durability, mass, speed, angle, etc.). The toolbox is organized into 6 categories. Existing block IDs are unchanged.
+- **Samples grew from 25 to 42 works** (three categories: physics, materials, destruction effects).
+- Documentation: PHYSICS_GUIDE / MATERIAL_GUIDE / DESTRUCTION_GUIDE / PHYSICS_BLOCKLY_REFERENCE / PHYSICS_PERFORMANCE.
+- Tests: rc3-blocks (11), rc3-rope (7), rc3-save (5), rc3-samples (10), phys-lab (23), phys-perf.
+
+### Fixed
+- Fast bodies tunneling through thin walls and floors (steps are now subdivided automatically).
+- The hit area of rounded rectangles ignored the rounded corners (corner radii of 8px or more are now reflected as chamfers).
+- Sleeping dominoes and similar objects were not woken by slowly leaning bodies and stopped partway.
+- The physics world was rebuilt several times right after opening the preview.
+- The `rope-fracture` test failed intermittently on WebKit/Firefox (a measurement-side problem: it measured using the bounding box of a rotated box. The strictness of the check was not changed).
+- In exported HTML, the image of the same material was duplicated once per shape (about 1MB→about 0.2MB at 100 bodies).
+- "Durability at or below ~%" did not fire again after repair.
+
+### Changed
+- Product version set to 1.0.0-rc.3. The `.mlc` format version is unchanged (older works open as-is).
+- Preview seek bar: physics cannot be rewound, so moving the bar pauses physics (noted in the thumb's description).
+
+## [1.0.0-rc.2] - 2026-12-22
+The final release candidate before the official release (1.0.0).
+
+### Added
+- Sample works grew from 10 to **25** (UI parts, websites, animation effects, scrolling). The list gained search, difficulty/category filters, and a "Recommended" tag for beginners. Work contents and thumbnails are lazy-loaded (startup script 274KB→15KB).
+- **AI code safety mechanisms**: Worker trial runs on apply, preview, and load (infinite loops are force-terminated), monitoring during execution with automatic stopping of only the problem shapes (recorded in the `.mlc`), "AI code stop mode" after abnormal termination, `?noai=1`, a pause from the ❓ menu, and automatic backup before applying.
+- **Shared tooltips** (name + the shortcut that actually exists; Mac/Windows notation switches automatically, and tooltips do not overflow the screen).
+- Close button, Enter-to-confirm, and `mlcPrompt` in the shared dialogs. All browser-standard dialogs in MOD management, security warnings, and AI / file / layer operations were moved to the shared design.
+- MOD enable/disable toggle. In safe mode (`?nomods=1`), MODs remain in the list as "Stopped" and can be deleted.
+- About screen, centralized product version management (`core/version.js`), and `CHANGELOG.md`.
+- Documentation: Quick Start, User Manual, Known Issues, and Compatibility & Performance reports. 8 screenshots in the README.
+- Tests: added compatibility (`compat.mjs`), real-browser Chrome check (`real-browser.mjs`), performance (`perf.mjs`), and regression tests for real MODs, AI freeze protection, tooltips, etc. (37 items in total × 3 engines).
+
+### Fixed
+- Opening a legacy-format work (motion only, no Blockly) made the motion disappear.
+- A work was treated as "unsaved" right after loading or creating it.
+- In WebKit, Backspace outside an input field acted as "Back" and closed the page being worked on.
+- When the window was narrow, Help, the unsaved indicator, and the work name got hidden in the toolbar's "⋯" and became unusable.
+- The outer frame of the MOD list kept the old style and doubled up with the shared dialog.
+
+### Changed
+- Unified the product name to "WEBAnimationMaker" (page title, the AI system prompt, and the default export title). The `.mlc` field `app: 'Magic Paint'` is an internal identifier for legacy file compatibility and is unchanged.
+- Unified on the shared dialogs, no longer using the browser-standard `confirm/alert/prompt`.
+
+## [1.0.0-rc.1] - 2026-12-21
+- Bug fixes (previous work remaining on new, handling of corrupted files, motion missing in exports, shapes disappearing with keyboard operations, and more), protection of unsaved data, a welcome screen, a tutorial, 10 samples, UI unification, MOD failure rollback and safe mode, and 33 regression test items. See `docs/RELEASE_READINESS.md` for details.

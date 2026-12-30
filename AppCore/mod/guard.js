@@ -76,11 +76,17 @@
   const NS_CHECKED = { registerTool: o => o && o.id, registerBrush: o => o && o.id, registerUI: o => o && o.id, registerFileMenuItem: o => o && o.id };
 
   // ── MODごとの記録 ────────────────────────────────────────
-  const MODS = {};
+  const MODS = Object.create(null);   // 'constructor' などのidでも安全に引けるよう、原型なしにする
   const LOG_MAX = 200, ERR_LIMIT = 5, ERR_WINDOW = 10000;
+  const SLOW_MS = 250;                 // コールバック1回がこれより長いと「遅い」と数える
+  const LOG_RATE = 100;                // 1秒あたりに記録できるログ数（超えた分は捨てる）
   function rec(modId) { return MODS[modId] || (MODS[modId] = { id: modId, strict: false, perms: new Set(), manifest: null, errors: [], suspended: false, reason: '', cleanups: [], logs: [] }); }
   function addLog(modId, level, msg) {
     const m = rec(modId);
+    // ログの出しすぎ（無限ループなど）で画面やメモリを潰さないよう、1秒あたりの件数を絞る
+    const sec = Math.floor(Date.now() / 1000);
+    if (m._logSec !== sec) { m._logSec = sec; m._logN = 0; if (m._logDropped) { const n = m._logDropped; m._logDropped = 0; m.logs.push({ t: Date.now(), level: 'warn', msg: 'ログが多すぎるため ' + n + ' 件を省略しました' }); } }
+    if (++m._logN > LOG_RATE) { m._logDropped = (m._logDropped || 0) + 1; return; }
     m.logs.push({ t: Date.now(), level, msg: String(msg) });
     if (m.logs.length > LOG_MAX) m.logs.shift();
     (level === 'error' ? console.error : level === 'warn' ? console.warn : console.log)('[MOD ' + modId + ']', msg);
@@ -100,10 +106,21 @@
     m.errors = m.errors.filter(t => now - t < ERR_WINDOW); m.errors.push(now);
     if (m.errors.length >= ERR_LIMIT) suspend(modId, 'エラーが短時間に' + ERR_LIMIT + '回続きました');
   }
+  // MODのコールバックを守る。同期の例外・非同期の失敗（Promiseのreject）・極端に遅い処理を、MODごとに数える
   const guard = (modId, fn, where) => function () {
     if (rec(modId).suspended) return undefined;
-    try { return fn.apply(this, arguments); } catch (err) { report(modId, err, where); return undefined; }
+    const t0 = performance.now();
+    try {
+      const out = fn.apply(this, arguments);
+      if (out && typeof out.then === 'function') { out.then(undefined, err => report(modId, err, where + '（非同期）')); }
+      else slowCheck(modId, t0, where);
+      return out;
+    } catch (err) { report(modId, err, where); return undefined; }
   };
+  function slowCheck(modId, t0, where) {
+    const ms = performance.now() - t0;
+    if (ms > SLOW_MS) report(modId, new Error('処理に ' + Math.round(ms) + 'ms かかりました（画面が固まる原因になります）'), where);
+  }
   const guardProps = (modId, obj, where) => {
     if (!obj || typeof obj !== 'object') return typeof obj === 'function' ? guard(modId, obj, where) : obj;
     Object.keys(obj).forEach(k => { if (typeof obj[k] === 'function') obj[k] = guard(modId, obj[k], where + '.' + k); });
@@ -127,15 +144,53 @@
     }
   }
 
+  // ── 読み取り専用の複製 ───────────────────────────────────
+  // 「図形を読む」権限だけのMODに本物のオブジェクトを渡すと、書き換えられてしまう。
+  // 書き込み権限のない（権限を宣言した）MODには、読んだ結果を複製して渡す。
+  const readOnly = modId => { const m = rec(modId); return m.strict && !m.perms.has('shapes.write'); };
+  function snap(v, depth, seen) {
+    if (v == null || typeof v !== 'object') return typeof v === 'function' ? undefined : v;
+    if (typeof Node !== 'undefined' && v instanceof Node) return undefined;
+    if (depth > 8 || seen.has(v)) return undefined;
+    seen.add(v);
+    const out = Array.isArray(v) ? v.map(x => snap(x, depth + 1, seen)) : Object.fromEntries(Object.keys(v).map(k => [k, snap(v[k], depth + 1, seen)]));
+    seen.delete(v);
+    return out;
+  }
+  const view = (modId, v) => (readOnly(modId) ? snap(v, 0, new Set()) : v);
+  const SCENE_READ_FNS = new Set(['find', 'get', 'getGroupMembers', 'getSelection']);
+
   // ── MOD専用の窓口 ────────────────────────────────────────
+  // 窓口を通した「代入・削除・定義」。本物のAPIを他のMODごと書き換えられないようにする
+  function blockWrite(modId, name) {
+    const m = rec(modId);
+    if (m.strict) {
+      const msg = 'API「' + name + '」は書き換えられません（本体のAPIは全MODで共有されています）';
+      addLog(modId, 'error', msg); const e = new Error('MOD「' + modId + '」: ' + msg); e.name = 'ModPermissionError'; throw e;
+    }
+    addLog(modId, 'warn', 'API「' + name + '」を書き換えました（権限を宣言していない従来のMODなので許可。permissions を宣言すると禁止されます）');
+  }
+  const writeTraps = (modId, prefix, extra) => ({
+    set(t, prop, val) {
+      const key = String(prop);
+      if (key in t) { blockWrite(modId, prefix + key); return Reflect.set(t, prop, val); }
+      if (rec(modId).strict) { extra[key] = val; return true; }   // 新しい名前はそのMOD専用の置き場へ
+      return Reflect.set(t, prop, val);
+    },
+    defineProperty(t, prop, desc) { if (String(prop) in t) blockWrite(modId, prefix + String(prop)); return Reflect.defineProperty(t, prop, desc); },
+    deleteProperty(t, prop) { if (String(prop) in t) blockWrite(modId, prefix + String(prop)); return Reflect.deleteProperty(t, prop); }
+  });
   function logApi(modId) {
     const f = lv => (...a) => addLog(modId, lv, a.map(x => (typeof x === 'string' ? x : (() => { try { return JSON.stringify(x); } catch (e) { return String(x); } })())).join(' '));
     return { debug: f('debug'), info: f('info'), warn: f('warn'), error: f('error') };
   }
   function nestedScoped(modId, name, obj) {
     const bound = name === 'blocks' && obj._bind ? obj._bind(modId) : null;
+    const extra = {};
     return new Proxy(obj, {
+      ...writeTraps(modId, name + '.', extra),
       get(t, prop) {
+        if (typeof prop === 'string' && prop in extra && !(prop in t)) return extra[prop];
         const v = t[prop];
         if (typeof prop === 'symbol' || typeof v !== 'function') return v;
         if (name === 'blocks' && bound && bound[prop]) {
@@ -151,7 +206,7 @@
           if (name === 'data' && prop === 'registerMigration' && a[1] && typeof a[1].migrate === 'function') a[1] = { ...a[1], migrate: guard(modId, a[1].migrate, 'data.migrate') };
           const out = v.apply(t, a);
           if (name === 'physics' && prop === 'on' && typeof out === 'function') rec(modId).cleanups.push(out);
-          return out;
+          return name === 'scene' && SCENE_READ_FNS.has(prop) ? view(modId, out) : out;
         };
       }
     });
@@ -160,10 +215,12 @@
 
   function scopedApi(modId) {
     const m = rec(modId);
-    const nested = {};
+    const nested = {}, extra = {};
     return new Proxy(real, {
+      ...writeTraps(modId, 'AnimationApp.', extra),
       get(t, prop) {
         if (prop === 'modId') return modId;
+        if (typeof prop === 'string' && prop in extra && !(prop in t)) return extra[prop];
         if (prop === 'log') return nested.log || (nested.log = logApi(modId));
         if (typeof prop === 'symbol') return t[prop];
         const v = t[prop];
@@ -181,10 +238,13 @@
           if (/^register(Tool|Brush|UI|FileMenuItem|ThreeRenderer)$/.test(prop)) a[0] = guardProps(modId, a[0], prop);
           else if (prop === 'registerShapeType') a[1] = guardProps(modId, a[1], prop);
           else if (prop === 'registerTriggerBlock' || prop === 'registerActionBlock') a[1] = guardProps(modId, a[1], prop);
-          else if (['on', 'once'].includes(prop) && typeof a[1] === 'function') a[1] = guard(modId, a[1], prop + '(' + a[0] + ')');
+          else if (['on', 'once'].includes(prop) && typeof a[1] === 'function') {
+            const g = guard(modId, a[1], prop + '(' + a[0] + ')');
+            a[1] = function (ev) { return g.call(this, view(modId, ev)); };   // 書き込み権限のないMODには複製を渡す
+          }
           const out = v.apply(t, a);
           if (['on', 'once'].includes(prop) && typeof out === 'function') m.cleanups.push(out);
-          return out;
+          return TOP_PERM[prop] === 'shapes.read' ? view(modId, out) : out;
         };
       }
     });

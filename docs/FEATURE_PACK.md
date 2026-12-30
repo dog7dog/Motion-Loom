@@ -1,5 +1,7 @@
 # WEBAnimationMaker 機能拡張パック
 
+日本語 | [English](en/FEATURE_PACK.md)
+
 コアの描画・保存・インタラクション機能に加えて、制作全体を底上げする機能を
 `AppCore/features/` にまとめています。既存コアには手を入れず、
 `redraw()` / `canvasCoords()` などをラップして動作します。

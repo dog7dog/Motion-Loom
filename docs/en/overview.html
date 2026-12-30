@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Overview and main features of WEBAnimationMaker">
+  <title>Overview - WEBAnimationMaker Docs</title>
+  <link rel="stylesheet" href="../docs.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="overview.html">WEBAnimationMaker Docs</a>
+      <nav class="tabs" aria-label="Documentation">
+        <a class="active" href="overview.html" aria-current="page">Overview</a>
+        <a href="tutorial.html">Tutorial</a>
+        <a href="api.html">API</a>
+      </nav>
+      <a class="app-link" href="../../index.html">Back to app</a>
+    </div>
+  </header>
+  <p class="lang-switch" style="text-align:right;font-size:0.85em;margin:8px 16px 0;"><a href="../overview.html">JA</a> | <strong>EN</strong></p>
+
+  <main>
+    <h1 class="page-title">Overview</h1>
+    <p class="lead">WEBAnimationMaker is a tool for building animated web pages right in your browser. Place shapes, snap blocks together to set up interactions, and export the result as working HTML, CSS, and JavaScript.</p>
+
+    <section>
+      <h2>About WEBAnimationMaker</h2>
+      <p>You place shapes and text on the canvas and build interactions such as "enlarge when clicked" or "fade in when scrolled into view" with blocks. What runs in the preview is the same code that gets exported, so you never hit the problem of "it worked in the tool but not after I copied it."</p>
+      <p>No server is required: just open <code>index.html</code>. In addition to the standard drawing features, it supports extension through MODs and code generation with an AI assistant.</p>
+    </section>
+
+    <section>
+      <h2>The four tabs</h2>
+      <p>Use the tabs at the top of the screen to switch where you work. The basic flow is Design, then Coding, then check on the Canvas, then export.</p>
+      <div class="feature-list">
+        <article class="feature-item"><h3>Design</h3><p>Place shapes, text, and images, and edit colors, angles, and more.</p></article>
+        <article class="feature-item"><h3>Coding</h3><p>Use Blockly blocks to build trigger-to-action interactions.</p></article>
+        <article class="feature-item"><h3>Text editor</h3><p>View the generated code, or write and run Canvas API / Three.js JavaScript directly.</p></article>
+        <article class="feature-item"><h3>Canvas</h3><p>A preview where the generated CSS/JS runs as-is on the real DOM. Use the playback bar to advance partway and check.</p></article>
+      </div>
+    </section>
+
+    <section>
+      <h2>Main features</h2>
+      <div class="feature-list">
+        <article class="feature-item"><h3>Design</h3><p>Supports rectangles, circles, triangles, polygons, lines, text, images, and drawing with the pen, brush, and eraser.</p></article>
+        <article class="feature-item"><h3>Interactions</h3><p>Combine 15 kinds of triggers (click, hover, touch, scroll, key input, and more; the 10 physics events are listed separately) with 33 kinds of action blocks such as scale, move, rotate, and transform.</p></article>
+        <article class="feature-item"><h3>Page height</h3><p>Drag the bottom edge of the canvas to create a tall page. Page-by-page snap scrolling and elements pinned to the screen are also supported.</p></article>
+        <article class="feature-item"><h3>Layers</h3><p>Supports reordering, showing, locking, and grouping into folders.</p></article>
+        <article class="feature-item"><h3>42 sample works</h3><p>File &gt; Open sample. You can filter by search, difficulty, and category.</p></article>
+        <article class="feature-item"><h3>Export</h3><p>Export as working HTML, PNG, or a project file (.mlc).</p></article>
+        <article class="feature-item"><h3>MODs</h3><p>Add shapes, brushes, coding blocks, UI, and more from ZIP-format MODs. Supports enabling/disabling and safe mode (<code>?nomods=1</code>).</p></article>
+        <article class="feature-item"><h3>AI assistant</h3><p>Generate Canvas API or Three.js code from natural language (4 providers supported). Before applying, the code is test-run in a separate thread, and infinite loops are not executed.</p></article>
+      </div>
+    </section>
+
+    <section>
+      <h2>System requirements</h2>
+      <ul>
+        <li>Latest Google Chrome, Microsoft Edge, Firefox, or Safari (automated tests: Chromium, WebKit, Firefox; manual checks: Chrome, Firefox (startup display only), Safari (visual check by a user); Edge is untested)</li>
+        <li>An environment with JavaScript, localStorage, and IndexedDB enabled</li>
+        <li>Even when opened directly via <code>file://</code>, design, coding, saving, export, samples, and installing MOD ZIPs all work. Because some browsers restrict API requests for the AI features, we recommend serving the app through a local server such as <code>python3 -m http.server</code></li>
+        <li>Blockly, GSAP, Monaco, JSZip, and icons are loaded from CDNs, so an internet connection is required</li>
+        <li>For details, see the <a href="USER_MANUAL.md">User Manual</a> and the <a href="QUICKSTART.md">Quick Start</a> (Markdown)</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer><div class="footer-inner">WEBAnimationMaker Documentation</div></footer>
+</body>
+</html>

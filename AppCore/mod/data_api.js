@@ -10,8 +10,8 @@
 // ══════════════════════════════════════════════════════════════
 (function () {
   const LIMIT = 1024 * 1024;
-  let store = {};            // modId -> { version, data }
-  const migrations = {};     // modId -> { version, migrate }
+  let store = Object.create(null);   // modId -> { version, data }
+  const migrations = Object.create(null);     // modId -> { version, migrate }
 
   const clone = v => {
     if (v === undefined) return undefined;
@@ -121,7 +121,7 @@
     return out;
   };
   window.mlcModDataImport = function (raw) {
-    store = {};
+    store = Object.create(null);
     if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
       for (const id of Object.keys(raw)) {
         const e = raw[id];

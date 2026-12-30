@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="MOD and JavaScript API reference and file structure guide for WEBAnimationMaker">
+  <title>MOD API - WEBAnimationMaker Docs</title>
+  <link rel="stylesheet" href="../docs.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="overview.html">WEBAnimationMaker Docs</a>
+      <nav class="tabs" aria-label="Documentation">
+        <a href="overview.html">Overview</a>
+        <a href="tutorial.html">Tutorial</a>
+        <a class="active" href="api.html" aria-current="page">API</a>
+      </nav>
+      <a class="app-link" href="../../index.html">Back to app</a>
+    </div>
+  </header>
+  <p class="lang-switch" style="text-align:right;font-size:0.85em;margin:8px 16px 0;"><a href="../api.html">JA</a> | <strong>EN</strong></p>
+
+  <div class="doc-layout">
+    <nav class="doc-toc" aria-label="On this page">
+      <div class="doc-toc-group">
+        <div class="doc-toc-title">Getting started</div>
+        <a href="#mod-toha">What is a MOD?</a>
+        <a href="#file-structure">File structure</a>
+        <a href="#quickstart">Quick start</a>
+      </div>
+      <div class="doc-toc-group">
+        <div class="doc-toc-title">API reference</div>
+        <a class="sub" href="#api-basic">Basics</a>
+        <a class="sub" href="#api-registerMod">registerMod</a>
+        <a class="sub" href="#api-registerTool">registerTool</a>
+        <a class="sub" href="#api-registerBrush">registerBrush</a>
+        <a class="sub" href="#api-registerShapeType">registerShapeType</a>
+        <a class="sub" href="#api-addShape">addShape</a>
+        <a class="sub" href="#api-getSelected">getSelected</a>
+        <a class="sub" href="#api-setSelectedPatch">setSelectedPatch</a>
+        <a class="sub" href="#api-redraw">redraw</a>
+        <a class="sub" href="#api-registerTriggerBlock">registerTriggerBlock / registerActionBlock</a>
+        <a class="sub" href="#api-registerUI">registerUI</a>
+        <a class="sub" href="#api-registerFileMenuItem">registerFileMenuItem</a>
+        <a class="sub" href="#api-createLayer">createLayer</a>
+        <a class="sub" href="#api-getLayers">getLayers family</a>
+        <a class="sub" href="#api-addObject">addObject family</a>
+        <a class="sub" href="#api-registerThreeRenderer">registerThreeRenderer</a>
+        <a class="sub" href="#api-util">Utilities</a>
+        <a class="sub" href="#api-getObjectsBy">getObjectsBy family</a>
+        <a class="sub" href="#api-getAsset">getAsset</a>
+        <a class="sub" href="#api-blocks">blocks (custom blocks)</a>
+        <a class="sub" href="#api-guard">Permissions, namespaces, logs, dependencies</a>
+        <a class="sub" href="#api-events">on / off / once (events)</a>
+        <a class="sub" href="#api-data">data (MOD data)</a>
+        <a class="sub" href="#api-scene">scene (bulk operations)</a>
+        <a class="sub" href="#api-physics">physics</a>
+        <a class="sub" href="#api-libraries">libraries</a>
+      </div>
+      <div class="doc-toc-group">
+        <div class="doc-toc-title">In practice</div>
+        <a href="#patterns">Common patterns</a>
+        <a href="#checklist">Checklist</a>
+        <a href="#samples">Sample MODs</a>
+      </div>
+    </nav>
+
+    <main class="doc-content">
+      <h1 class="page-title">MOD API</h1>
+      <p class="lead"><code>window.AnimationApp</code> is the public API of WEBAnimationMaker. Reference it in your MOD's <code>main.js</code> as <code>const api = window.AnimationApp;</code> and you can freely add shapes, tools, coding blocks, UI, and more. This page covers everything from a MOD's file structure to the full API reference.</p>
+
+      <section id="mod-toha">
+        <h2>What is a MOD?</h2>
+        <p>A MOD is a small extension package that adds features without modifying WEBAnimationMaker itself. Bundle <code>mod.json</code> (metadata), <code>main.js</code> (JavaScript), and other files into a ZIP and install it, and it integrates with the editor through a shared API called <code>window.AnimationApp</code>.</p>
+        <p>The ZIP is stored in the browser's IndexedDB and is loaded automatically on later launches. Data for shape types added by a MOD also remains in saved projects (<code>.mlc</code>).</p>
+        <div class="feature-list">
+          <article class="feature-item"><h3>Custom shapes</h3><p>Add shape types with your own drawing logic.</p></article>
+          <article class="feature-item"><h3>Custom tools</h3><p>Add a tool button to the right panel and take over mouse interaction.</p></article>
+          <article class="feature-item"><h3>Custom brushes</h3><p>Add brushes that fully control how strokes are drawn.</p></article>
+          <article class="feature-item"><h3>Coding blocks</h3><p>Add your own trigger and action blocks to the Coding tab (Blockly).</p></article>
+          <article class="feature-item"><h3>Custom UI</h3><p>Add HTML panels to the top / right / bottom / left / editor-top areas.</p></article>
+          <article class="feature-item"><h3>File menu extensions</h3><p>Add your own export and import items to the "File" menu.</p></article>
+          <article class="feature-item"><h3>Three.js integration</h3><p>Place a WebGL renderer (provided by the MOD) under the same management as 2D layers (visibility, lock, order).</p></article>
+        </div>
+      </section>
+
+      <section id="file-structure">
+        <h2>File structure</h2>
+        <p>A MOD is distributed and installed as <strong>a single ZIP file</strong>. The minimal structure is the following three files.</p>
+
+        <div class="file-tree">
+          <div><span class="dir">my_mod.zip</span></div>
+          <div>├─ mod.json <span class="comment">← Required. Metadata and the list of files to load (manifest.json also works)</span></div>
+          <div>├─ main.js <span class="comment">← Required. Entry point</span></div>
+          <div>└─ style.css <span class="comment">← Optional</span></div>
+        </div>
+        <div class="note">A MOD ID may contain only letters, digits, and underscores. The <code>id</code> in <code>mod.json</code> and the <code>id</code> passed to <code>registerMod()</code> must match.</div>
+
+        <h3 id="mod-json">mod.json</h3>
+        <p>This manifest holds the MOD's metadata and the list of files to load. WEBAnimationMaker reads this file at install time and shows the MOD in the MOD list.</p>
+        <pre><code>{
+  "id": "my_mod",
+  "name": "My MOD",
+  "version": "1.0.0",
+  "description": "Description",
+  "scripts": ["main.js"],
+  "styles": []
+}</code></pre>
+        <table class="api-table">
+          <thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>id</code></td><td>string</td><td>An identifier unique within the system. Must match the <code>id</code> passed to <code>registerMod()</code></td></tr>
+            <tr><td><code>name</code></td><td>string</td><td>The name shown in the MOD list</td></tr>
+            <tr><td><code>version</code></td><td>string</td><td>Semantic version (e.g. <code>1.0.0</code>)</td></tr>
+            <tr><td><code>level</code></td><td>number</td><td>A value that is only displayed in the MOD list. It is not used for permission control</td></tr>
+            <tr><td><code>enabled</code></td><td>boolean</td><td>Accepted but currently not read (a leftover from the era of server-side distribution)</td></tr>
+            <tr><td><code>description</code></td><td>string</td><td>The description shown in the MOD list</td></tr>
+            <tr><td><code>scripts</code></td><td>string[]</td><td>List of JS files to load (run in array order; defaults to <code>main.js</code> if omitted)</td></tr>
+            <tr><td><code>styles</code></td><td>string[]</td><td>List of CSS files to load (optional)</td></tr>
+            <tr><td><code>apiVersion</code></td><td>string</td><td>(Optional) The range of MOD API versions required (e.g. <code>&gt;=1.2</code>). See <a href="#api-guard">Permissions, namespaces, logs, dependencies</a> for details</td></tr>
+            <tr><td><code>permissions</code></td><td>string[]</td><td>(Optional) Declaration of the operations used. Only for MODs that include it, undeclared operations are blocked (this is not a sandbox). See <a href="#api-guard">here</a> for details</td></tr>
+            <tr><td><code>dependencies</code></td><td>object / string[]</td><td>(Optional) IDs and version ranges of the MODs this one depends on (e.g. <code>{ "base_mod": "^1.0" }</code>). See <a href="#api-guard">here</a> for details</td></tr>
+          </tbody>
+        </table>
+
+        <h3 id="main-js">main.js</h3>
+        <p>This is the entry point where you write the MOD's actual logic. The basic form wraps everything in an immediately invoked function to avoid polluting global variables, and first calls <code>api.registerMod()</code> to let the system know the MOD exists.</p>
+        <pre><code>(function () {
+  const api = window.AnimationApp;
+  if (!api) return;          // Guard for environments other than WEBAnimationMaker
+
+  api.registerMod({
+    id: "my_mod",
+    name: "My MOD",
+    version: "1.0.0",
+    description: "Description"
+  });
+
+  // Add features from here (registerShapeType / registerTool / registerActionBlock, etc.)
+})();</code></pre>
+        <div class="note">With <code>if (!api) return;</code> in place, no error occurs even if the script is loaded by mistake in an environment other than WEBAnimationMaker.</div>
+
+        <h3 id="loading">How loading works</h3>
+        <ol class="steps-list">
+          <li>Bundle <code>mod.json</code> (or <code>manifest.json</code>), <code>main.js</code>, and other files into a ZIP.</li>
+          <li>Choose the ZIP from "MOD" &rarr; "Install MOD" in the toolbar, and click "Install" in the security confirmation dialog.</li>
+          <li>The ZIP contents are saved to the browser's IndexedDB, and the JS files listed in <code>scripts</code> are executed. The MOD is registered with the system at the point <code>api.registerMod()</code> is called internally.</li>
+          <li>On later launches, MODs saved in IndexedDB are loaded automatically.</li>
+        </ol>
+        <p>Installed MODs can be uninstalled from the "MOD list". There is no mechanism to individually undo the blocks, shapes, UI, and so on that a MOD added, so after uninstalling, the page is reloaded automatically following a confirmation.</p>
+
+        <h3 id="save-data">Effect on saved data</h3>
+        <p>Shapes added with <code>addShape()</code> are saved to the <code>.mlc</code> project file just like regular shapes.</p>
+        <div class="note">If that MOD is not installed when the project is reloaded, the shape types are loaded as unregistered (<strong>the data itself is not lost</strong>). Because the saved data records the MOD's identifier, a warning is shown when a required MOD is missing.</div>
+      </section>
+
+      <section id="quickstart">
+        <h2>Quick start</h2>
+        <p>These are the steps for building your first MOD hands-on. For a finished example, you can use the "main.js" code sample above as-is.</p>
+
+        <div class="step">
+          <div class="step-number">1</div>
+          <div><h3>Create a folder</h3><p>Create a folder such as <code>my_mod/</code> and prepare <code>mod.json</code> and <code>main.js</code> inside it.</p></div>
+        </div>
+        <div class="step">
+          <div class="step-number">2</div>
+          <div><h3>Write mod.json</h3><p>Copy the minimal structure above and rewrite <code>id</code> / <code>name</code> / <code>description</code> to suit your MOD.</p></div>
+        </div>
+        <div class="step">
+          <div class="step-number">3</div>
+          <div><h3>Write registerMod() in main.js</h3><p>Call <code>api.registerMod()</code> at the start of the immediately invoked function. Without it, the MOD is not recognized by the system.</p></div>
+        </div>
+        <div class="step">
+          <div class="step-number">4</div>
+          <div><h3>Register shapes and tools</h3><p>It is safest to call <code>registerShapeType()</code> and then <code>registerTool()</code>. Call both after <code>registerMod()</code>. You can also register multiple shape types and multiple tools.</p></div>
+        </div>
+        <div class="step">
+          <div class="step-number">5</div>
+          <div><h3>Implement mouse handling</h3><p>Add event listeners to the canvas element, and check with <code>api.activeModTool?.id</code> that your tool is selected before handling the event (see also "Common patterns" below).</p></div>
+        </div>
+        <div class="step">
+          <div class="step-number">6</div>
+          <div><h3>Bundle into a ZIP and install</h3><p>Bundle <code>mod.json</code> and <code>main.js</code> into a ZIP and choose it from "MOD" &rarr; "Install MOD" in the WEBAnimationMaker toolbar. When you click "Install" in the security confirmation dialog, the name appears in the MOD list and a button is added to the right panel.</p></div>
+        </div>
+        <div class="note">If it is not recognized, check the browser developer tools console. If the JSON in <code>mod.json</code> is broken, or <code>id</code>/<code>scripts</code> is missing, an error message is shown at install time.</div>
+      </section>
+
+      <section id="api-reference-intro">
+        <h2>API reference</h2>
+        <p>From here, every method provided by <code>window.AnimationApp</code> (<code>api</code>) is described one by one. First, get the reference with <code>const api = window.AnimationApp;</code>.</p>
+        <div class="method-nav">
+          <a href="#api-registerMod">registerMod</a>
+          <a href="#api-registerTool">registerTool</a>
+          <a href="#api-registerBrush">registerBrush</a>
+          <a href="#api-registerShapeType">registerShapeType</a>
+          <a href="#api-addShape">addShape</a>
+          <a href="#api-getSelected">getSelected</a>
+          <a href="#api-setSelectedPatch">setSelectedPatch</a>
+          <a href="#api-redraw">redraw</a>
+          <a href="#api-registerTriggerBlock">registerTriggerBlock / registerActionBlock</a>
+          <a href="#api-registerUI">registerUI</a>
+          <a href="#api-registerFileMenuItem">registerFileMenuItem</a>
+          <a href="#api-createLayer">createLayer</a>
+          <a href="#api-getLayers">getLayers</a>
+          <a href="#api-addObject">addObject</a>
+          <a href="#api-registerThreeRenderer">registerThreeRenderer</a>
+          <a href="#api-util">toast / setStatus</a>
+          <a href="#api-getObjectsBy">getObjectsBy*</a>
+          <a href="#api-getAsset">getAsset</a>
+          <a href="#api-blocks">blocks</a>
+          <a href="#api-guard">Permissions / dependencies</a>
+          <a href="#api-events">on / off / once</a>
+          <a href="#api-data">data</a>
+          <a href="#api-scene">scene</a>
+          <a href="#api-physics">physics</a>
+          <a href="#api-libraries">libraries</a>
+        </div>
+      </section>
+
+      <section id="api-basic">
+        <h4 class="api-cat">Basics</h4>
+        <p>This is the reference that every API call starts from. Get it at the very top of <code>main.js</code>. In environments other than WEBAnimationMaker (for example a plain browser used for testing) it is <code>undefined</code>, so it is safest to guard with <code>if (!api) return;</code>.</p>
+        <pre><code>const api = window.AnimationApp;</code></pre>
+      </section>
+
+      <section id="api-registerMod">
+        <h4 class="api-cat">Registration</h4>
+        <h3>registerMod(mod)</h3>
+        <p>Registers the MOD with the system. <strong>Always call this at the top of main.js.</strong> Until it is called, WEBAnimationMaker does not recognize this script as a "MOD". Keeping <code>id</code>, <code>name</code>, <code>version</code>, and <code>description</code> consistent with the contents of <code>mod.json</code> makes management easier.</p>
+        <pre><code>api.registerMod({
+  id: "my_mod",          // Required. Unique identifier
+  name: "My MOD",        // Display name
+  version: "1.0.0",
+  description: "Description text"
+});</code></pre>
+      </section>
+
+      <section id="api-registerTool">
+        <h3>registerTool(tool)</h3>
+        <p>Adds a tool button to the "Operations" area of the right panel. When the user presses the button, the tool becomes active, and from then on the MOD can take over canvas interaction.</p>
+        <pre><code>api.registerTool({
+  id: "my_tool",         // Required
+  name: "My Tool",       // Shown as the button's title
+  icon: "◆"             // HTML inside the button (emoji or HTML both work)
+});</code></pre>
+        <p>Inside a mouse event handler, check whether your tool is currently active as follows. The basic pattern is to do nothing and return when it is not active.</p>
+        <pre><code>if (api.activeModTool?.id === "my_tool") { ... }</code></pre>
+      </section>
+
+      <section id="api-registerBrush">
+        <h3>registerBrush(brush)</h3>
+        <p>Registers a custom brush. A single <code>draw</code> callback lets you control stroke drawing yourself.</p>
+        <pre><code>api.registerBrush({
+  id: "my_brush",
+  name: "My Brush",
+  icon: "🖌",
+  // Required: receives all points of the stroke every frame and draws them
+  draw(ctx, points, opts) {
+    ctx.save();
+    ctx.strokeStyle = opts.color || "#fff";
+    ctx.lineWidth = opts.sw || 4;
+    ctx.beginPath();
+    points.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+    ctx.stroke();
+    ctx.restore();
+  },
+  // Optional: return an SVG for the layer panel thumbnail
+  toSVG(shape) { ... }
+});</code></pre>
+        <p><code>draw(ctx, points, opts)</code> is called during a stroke each time with the <strong>full array of points</strong> (an array of <code>{ x, y }</code>). There are no separate callbacks for start, move, and end. <code>opts</code> is <code>{ color, sw, opa, preview: true }</code> while the stroke is being drawn (previewing), and the saved shape object itself when redrawing after the stroke is committed.</p>
+      </section>
+
+      <section id="api-registerShapeType">
+        <h3>registerShapeType(type, renderer)</h3>
+        <p>Registers your own shape type. This API defines everything for one shape ("drawing, hit testing, moving, resizing, and export") in one place, and is the central feature of MODs. Only <code>draw</code> is required; the rest can be omitted depending on your needs.</p>
+        <pre><code>api.registerShapeType("my_shape", {
+  // Required: draw the shape with Canvas 2D
+  draw(ctx, s) {
+    ctx.save();
+    ctx.globalAlpha = (s.opa || 100) / 100;
+    ctx.strokeStyle = s.color || "#fff";
+    ctx.lineWidth = s.sw || 2;
+    // ... drawing logic ...
+    ctx.restore();
+  },
+
+  // Return the bounding box
+  getBounds(s) {
+    return { x: s.x, y: s.y, w: s.w, h: s.h };
+  },
+
+  // Return the center coordinates
+  getCenter(s) {
+    return { x: s.x + s.w / 2, y: s.y + s.h / 2 };
+  },
+
+  // Move
+  move(s, dx, dy) {
+    s.x += dx;
+    s.y += dy;
+  },
+
+  // Resize (handle: 'se'|'sw'|'ne'|'nw'|'n'|'s'|'e'|'w')
+  resize(s, handle, start, nx, ny, nw, nh) {
+    s.x = nx; s.y = ny;
+    s.w = Math.max(4, nw);
+    s.h = Math.max(4, nh);
+  },
+
+  // For SVG export
+  toSVG(s) {
+    return `&lt;rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}"
+              fill="none" stroke="${s.color}" stroke-width="${s.sw || 2}"/&gt;`;
+  }
+});</code></pre>
+        <table class="api-table">
+          <thead><tr><th>Callback</th><th>Required</th><th>Role</th></tr></thead>
+          <tbody>
+            <tr><td><code>draw(ctx, s)</code></td><td>Required</td><td>Draws the shape onto the Canvas 2D context. Always wrap it in <code>ctx.save()</code> / <code>ctx.restore()</code></td></tr>
+            <tr><td><code>getBounds(s)</code></td><td>Optional</td><td>Returns the bounding box used for the selection frame and hit testing</td></tr>
+            <tr><td><code>getCenter(s)</code></td><td>Optional</td><td>Returns the center coordinates used for things like the center of rotation</td></tr>
+            <tr><td><code>move(s, dx, dy)</code></td><td>Optional</td><td>Updates the shape's coordinates when it is dragged</td></tr>
+            <tr><td><code>resize(s, handle, ...)</code></td><td>Optional</td><td>Changes the size when a selection-frame handle is dragged</td></tr>
+            <tr><td><code>toSVG(s)</code></td><td>Optional</td><td>Returns the markup string used for the thumbnail in the layer panel</td></tr>
+          </tbody>
+        </table>
+        <div class="note">Shapes added with <code>registerShapeType</code> are drawn by <code>draw()</code> only on the Design tab's own canvas. HTML export and the Canvas tab's DOM preview do not use this drawing function, so as-is they do not appear on the exported page. To reproduce the look on the exported page too, express it separately as CSS/JS with something like <code>registerActionBlock</code>, or edit the exported HTML afterward.</div>
+      </section>
+
+      <section id="api-addShape">
+        <h4 class="api-cat">Shape operations</h4>
+        <h3>addShape(shape)</h3>
+        <p>Adds a new shape to the canvas. It is placed on the active layer automatically and also appears in the layer panel. For <code>type</code>, specify a key registered with <code>registerShapeType</code> or a built-in shape type.</p>
+        <pre><code>api.addShape({
+  type: "my_shape",      // The type registered with registerShapeType
+  name: "My Shape",      // Display name in the layer panel
+  x: 100, y: 100,
+  w: 120, h: 80,
+  // color / sw / opa / dash / fill / rot use the editor's current settings when omitted
+});</code></pre>
+        <p><strong>Common Shape fields:</strong></p>
+        <table class="api-table">
+          <thead>
+            <tr><th>Field</th><th>Type</th><th>Description</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>type</code></td><td>string</td><td>Shape type</td></tr>
+            <tr><td><code>name</code></td><td>string</td><td>Display name in the layer panel</td></tr>
+            <tr><td><code>color</code></td><td>string</td><td>Color (CSS color)</td></tr>
+            <tr><td><code>sw</code></td><td>number</td><td>Line width</td></tr>
+            <tr><td><code>opa</code></td><td>number</td><td>Opacity (0–100)</td></tr>
+            <tr><td><code>dash</code></td><td>string</td><td>Dash pattern, e.g. <code>"5,3"</code></td></tr>
+            <tr><td><code>fill</code></td><td>boolean</td><td>Fill</td></tr>
+            <tr><td><code>rot</code></td><td>number</td><td>Rotation angle (degrees)</td></tr>
+            <tr><td><code>hidden</code></td><td>boolean</td><td>Hide this shape individually</td></tr>
+            <tr><td><code>engine</code></td><td>string</td><td><code>"canvas2d"</code> (when omitted) or <code>"threejs"</code></td></tr>
+            <tr><td><code>layerId</code></td><td>string</td><td>Layer to place it on (the active layer when omitted)</td></tr>
+          </tbody>
+        </table>
+        <div class="note">Shapes added with <code>addShape</code> appear in the Coding tab's shape selector just like regular shapes. No special handling is needed to animate them.</div>
+      </section>
+
+      <section id="api-getSelected">
+        <h3>getSelected()</h3>
+        <p>Returns the currently selected shape object. It returns <code>null</code> when nothing is selected, so always check for null before using it.</p>
+        <pre><code>const s = api.getSelected();
+if (s) console.log(s.type, s.x, s.y);</code></pre>
+      </section>
+
+      <section id="api-setSelectedPatch">
+        <h3>setSelectedPatch(patch)</h3>
+        <p>Partially updates the properties of the selected shape, and automatically syncs the left property panel as well. It is often combined with sliders and the like in custom UI.</p>
+        <pre><code>api.setSelectedPatch({ color: "#ff0000", sw: 4 });</code></pre>
+      </section>
+
+      <section id="api-redraw">
+        <h3>redraw()</h3>
+        <p>Requests a canvas redraw. Call it when you want a change to show on screen immediately, such as after rewriting shape data directly.</p>
+        <pre><code>api.redraw();</code></pre>
+      </section>
+
+      <section id="api-registerTriggerBlock">
+        <h4 class="api-cat">Coding extensions</h4>
+        <h3>registerTriggerBlock(type, spec) / registerActionBlock(type, spec)</h3>
+        <p>Adds your own trigger and action blocks to the Coding tab (Blockly). Added blocks piggyback on the same mechanism as the existing triggers/actions (click, scroll, scale, move, ...), so toolbox display, CSS/JS generation, and warning checks come along automatically. No additional registration is needed on the MOD side. In exchange, <code>trigger</code> / <code>action</code> must specify one of the existing kinds. These two are not meant for adding a completely new effect at the CSS level.</p>
+        <pre><code>// Action block example: a "glitch" block using skew
+api.registerActionBlock("mod_glitch", {
+  action: "skew",              // Required. One of INTERACTION_ACTION_TYPES
+  category: "action",          // Optional. "action" (default) / "entrance" / "exit" / "loop"
+  duration: 0.3,                // Optional. Default for the duration field (seconds)
+  parts: [{ el: "TARGET_EL" }, "apply a glitch to"],
+  tooltip: "Jitters it for a moment",
+  toParams: (block) => ({ dx: 20, dy: -10 })
+});
+
+// Trigger block example: double tap (reusing dblclick)
+api.registerTriggerBlock("mod_when_double_tap", {
+  trigger: "dblclick",         // Required. One of INTERACTION_TRIGGER_TYPES
+  toggleMode: "toggle",        // Required. One of INTERACTION_TOGGLE_MODES
+  parts: [{ el: "TRIGGER_EL" }, "is double-tapped"]
+});</code></pre>
+        <p><code>type</code> is an identifier unique within the app. Namespace it, for example <code>"mod_&lt;your MOD's id&gt;_..."</code>, so it does not collide with other MODs or built-in blocks. If it is a duplicate, or <code>trigger</code>/<code>action</code> is an unsupported kind, a warning is logged to the console and registration is rejected (the return value is <code>false</code>).</p>
+        <p><code>parts</code> specifies the components laid out on the block. You can use <code>{ el: "NAME" }</code> (shape selection), <code>{ num: "NAME", def, min, max, step }</code> (number), <code>{ menu: "NAME", options }</code> (choices), <code>{ text: "NAME", def }</code> (text input), and a plain string (label).</p>
+        <table class="api-table">
+          <thead><tr><th>List</th><th>Values</th></tr></thead>
+          <tbody>
+            <tr><td>INTERACTION_TRIGGER_TYPES</td><td><code>click</code> <code>dblclick</code> <code>hover</code> <code>press</code> <code>inview</code> <code>load</code> <code>key</code> <code>scroll</code> <code>scrollpage</code> <code>scrollany</code> <code>timer</code> <code>scrollview</code> <code>scrollprogress</code></td></tr>
+            <tr><td>INTERACTION_TOGGLE_MODES</td><td><code>once</code> (one time only) <code>hold</code> (while pressed / while on it) <code>toggle</code> (switch ON/OFF) <code>scrub</code> (tied to scroll position; scrollview/scrollprogress only)</td></tr>
+            <tr><td>INTERACTION_ACTION_TYPES</td><td><code>scale</code> <code>fade</code> <code>move</code> <code>slide</code> <code>rotate</code> <code>show</code> <code>hide</code> <code>skew</code> <code>flip</code> <code>stretch</code> <code>blur</code> <code>brightness</code> <code>grayscale</code> <code>saturate</code> <code>hue</code> <code>glow</code> <code>pulse</code> <code>spin</code> <code>float</code> <code>shake</code> <code>swing</code> <code>blink</code> <code>bounce</code> <code>path</code></td></tr>
+          </tbody>
+        </table>
+        <p><code>toParams(block)</code> builds a single <code>{ type: action, params }</code>, and <code>toActions(block)</code> builds multiple actions <code>[{ type, params }, ...]</code> (one of the two is required). Use <code>toActions</code> when you want to combine several actions in one block (for example, fading while scaling up). The built-in "appear while growing" block is a real example.</p>
+      </section>
+
+      <section id="api-registerUI">
+        <h4 class="api-cat">UI extensions</h4>
+        <h3>registerUI(ui)</h3>
+        <p>Adds custom UI to any panel area. You can simply pass an HTML string, and when you need more advanced DOM manipulation, use the <code>render</code> / <code>onMount</code> callbacks.</p>
+        <pre><code>api.registerUI({
+  id: "my_ui",
+  position: "right",     // "top" | "right" | "bottom" | "left" | "editor-top"
+  title: "My Settings",  // Optional
+  html: `&lt;button onclick="doSomething()"&gt;Run&lt;/button&gt;`,
+
+  // You can also manipulate the DOM directly with render / onMount
+  render(wrap, api) { ... },
+  onMount(wrap, api) { ... }
+});</code></pre>
+        <p>The insertion point changes depending on <code>position</code>. It is common to use <code>"right"</code> for a tool's options panel, and <code>"editor-top"</code> to show something on the text editor screen.</p>
+      </section>
+
+      <section id="api-registerFileMenuItem">
+        <h3>registerFileMenuItem(item)</h3>
+        <p>Adds your own item to the "File" menu at the top left. Use it when a MOD should provide file-related features such as export and import.</p>
+        <pre><code>api.registerFileMenuItem({
+  id: "my_export",
+  label: "Custom export",
+  icon: "ti-download",   // Tabler Icons class name (optional)
+  onClick(api) {
+    // Export logic
+  }
+});</code></pre>
+      </section>
+
+      <section id="api-createLayer">
+        <h4 class="api-cat">Layers</h4>
+        <h3>createLayer(options)</h3>
+        <p>Creates a new layer and adds it to the layer panel. The created layer automatically becomes the active layer. You can also create a folder-type layer and group child layers inside it.</p>
+        <pre><code>const layer = api.createLayer({
+  name: "WebGL Effects",    // "New Layer" when omitted
+  type: "normal",           // "normal" (when omitted) or "folder"
+  parentId: null,           // The parent folder's id when placing it inside a folder
+  color: "#8b5cf6",         // Color dot in the layer panel (none when omitted)
+  visible: true,            // true when omitted
+  locked: false,            // false when omitted
+  opacity: 1,               // 0.0 to 1.0 (1 when omitted)
+  blendMode: "source-over"  // CSS globalCompositeOperation ("source-over" when omitted)
+});
+// → Returns the created layer object</code></pre>
+        <p><strong>Typical usage (combined with addObject):</strong></p>
+        <pre><code>const layer = api.createLayer({ name: "Particle Layer", color: "#ff9900" });
+
+api.addObject({
+  engine: "threejs",
+  type: "particle",
+  name: "Particles",
+  layerId: layer.id       // Place it on the layer just created
+});</code></pre>
+        <p><strong>Creating a folder and putting layers in it:</strong></p>
+        <pre><code>const folder = api.createLayer({ name: "WebGL Group", type: "folder" });
+const child  = api.createLayer({ name: "Effects",     parentId: folder.id });</code></pre>
+        <div class="note">Layers with <code>type: "folder"</code> are not targets of <code>addShape</code> / <code>addObject</code>. For where shapes are added, <code>getDrawableActiveLayerId()</code> automatically routes to a child layer.</div>
+      </section>
+
+      <section id="api-getLayers">
+        <h3>getLayers / isLayerVisible / isLayerLocked</h3>
+        <p>A group of APIs for reading the current layer structure. They return results that take into account whether a folder's visibility/lock state is inherited by its child layers.</p>
+        <pre><code>// Get all layers
+const layers = api.getLayers();
+// Example: [ { id, name, type, visible, locked, opacity, ... }, ... ]
+
+// Check layer state (folder inheritance is taken into account)
+api.isLayerVisible("layer-1");  // → boolean
+api.isLayerLocked("layer-1");   // → boolean</code></pre>
+      </section>
+
+      <section id="api-addObject">
+        <h4 class="api-cat">Three.js integration</h4>
+        <h3>addObject(obj) / removeObject(id) / updateObject(id, patch)</h3>
+        <p>APIs for registering objects that use a rendering engine other than Canvas 2D, such as Three.js, in <code>shapes[]</code>. Once registered, they become subject to show/hide and lock in the layer panel just like regular shapes.</p>
+        <pre><code>const obj = api.addObject({
+  type: "my_3d_object",
+  engine: "threejs",          // "threejs" when omitted
+  name: "3D Object",
+  color: "#3B8AE6",
+  sw: 1, opa: 100, dash: "0", fill: false
+});
+
+api.updateObject(obj.id, { name: "Renamed" });
+api.removeObject(obj.id);</code></pre>
+      </section>
+
+      <section id="api-registerThreeRenderer">
+        <h3>registerThreeRenderer(callbacks)</h3>
+        <p>Registers callbacks so the Three.js renderer can receive layer state changes (visibility toggles, locks, and per-object hiding). Combined with <code>addObject</code>, it is used to keep the 2D layer panel and the WebGL scene in sync.</p>
+        <pre><code>api.registerThreeRenderer({
+  onLayerVisibility(layerId, visible) { ... },
+  onLayerLock(layerId, locked)        { ... },
+  onObjectHidden(objectId, hidden, shape) { ... }
+});</code></pre>
+      </section>
+
+      <section id="api-util">
+        <h4 class="api-cat">Utilities</h4>
+        <h3>toast / setStatus / getBounds / getCenter / getSceneSnapshot</h3>
+        <p>Helper APIs for fine-grained situations, such as showing notifications, calculating shape coordinates, and getting information about the whole scene.</p>
+        <pre><code>api.toast("ti-check", "Done");   // Toast notification
+api.setStatus("Processing...");              // Status bar
+
+const bounds = api.getBounds(shape);    // → { x, y, w, h }
+const center = api.getCenter(shape);    // → { x, y }
+
+const snapshot = api.getSceneSnapshot();
+// → { width, height, bg, fps, shapes[] }</code></pre>
+      </section>
+
+      <section id="api-getObjectsBy">
+        <h3>getObjectsByLayer(layerId) / getObjectsByEngine(engine)</h3>
+        <p>Retrieves only the shapes belonging to a specific layer or engine. Handy when you want to process only the Three.js objects together, for example.</p>
+        <pre><code>// All objects on a specific layer (any engine)
+api.getObjectsByLayer("layer-1");
+
+// All objects of a specific engine
+api.getObjectsByEngine("threejs");</code></pre>
+      </section>
+
+      <section id="api-getAsset">
+        <h3>getAsset(modId, path)</h3>
+        <p>Gets the Blob URL of an asset (such as an image) bundled in a MOD installed as a ZIP.</p>
+        <pre><code>const url = api.getAsset("my_mod", "assets/icon.png");
+img.src = url;</code></pre>
+        <p>Inside the MOD's own code (<code>main.js</code>), it is easier to reference it directly with <code>__assets["assets/icon.png"]</code>. Use <code>getAsset</code> when you want to reference another MOD's assets, or when you need to handle <code>modId</code> dynamically.</p>
+      </section>
+
+      <section id="api-blocks">
+        <h4 class="api-cat">Coding tab</h4>
+        <h3>blocks — custom categories, blocks, and JS generation</h3>
+        <p><code>api.blocks</code> is the entry point for a MOD to add <strong>its own blocks and their JavaScript generation</strong> to the Coding tab. The existing <code>registerTriggerBlock</code> / <code>registerActionBlock</code> (combinations of existing motions) can still be used as before.</p>
+        <pre><code>api.blocks.registerCategory("mymod_cat", { name: "My MOD", colour: 160 });   // Toolbox category (colour is a hue, 0–360)
+
+// Action block (statement)
+api.blocks.register("mod_mymod_log", {
+  kind: "action", category: "mymod_cat",
+  parts: ["log", { text: "MSG", def: "hi" }, { checkbox: "LOUD", def: true }, "loudly"],
+  runtime: "function myLog(m, loud) { console.log(loud ? String(m).toUpperCase() : m); }",
+  code: c =&gt; `myLog(${c.json(c.field("MSG"))}, ${c.checked("LOUD")});`
+});
+// Value blocks (number, text, yes/no), and condition blocks (value blocks whose output is Boolean)
+api.blocks.register("mod_mymod_double", { kind: "value", category: "mymod_cat", output: "Number",
+  parts: ["double", { value: "V", check: "Number" }], code: c =&gt; `${c.value("V", 0)} * 2` });
+api.blocks.register("mod_mymod_big", { kind: "condition", category: "mymod_cat",
+  parts: [{ value: "V", check: "Number" }, "is greater than 10"], code: c =&gt; `${c.value("V", 0)} &gt; 10` });
+// Event block (hat; listed in the trigger category)
+api.blocks.register("mod_mymod_when", { kind: "event", parts: ["when the app is ready"],
+  wrap: c =&gt; `(async function () {\n${c.body}})();` });</code></pre>
+        <table class="api-table">
+          <thead><tr><th>spec item</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>kind</code></td><td><code>action</code> (statement) / <code>value</code> (value) / <code>condition</code> (yes/no) / <code>event</code> (hat)</td></tr>
+            <tr><td><code>parts</code></td><td>The block's appearance. Strings, <code>{ text }</code> <code>{ num }</code> <code>{ menu }</code> <code>{ el }</code> (shape selection), plus <code>{ value: "name", check }</code> (a socket to plug a value into), <code>{ statement: "name" }</code> (a slot for statements inside), and <code>{ checkbox: "name", def }</code></td></tr>
+            <tr><td><code>category</code></td><td>The id registered with <code>registerCategory</code>. When omitted it goes under "MOD: &lt;MOD name&gt;". <code>event</code> is always listed under "Triggers"</td></tr>
+            <tr><td><code>output</code></td><td>The type of a <code>value</code>. <code>"Number"</code> / <code>"String"</code> / <code>"Boolean"</code> or <code>null</code> (anything). Custom type names (e.g. <code>"mod_a:Vector"</code>) can also be used</td></tr>
+            <tr><td><code>code(c)</code></td><td>Returns a JS string. For <code>action</code> it is a statement; for <code>value</code>/<code>condition</code> it is an expression (<code>await</code> cannot be used)</td></tr>
+            <tr><td><code>wrap(c)</code></td><td>For <code>event</code>. Wraps <code>c.body</code> (the JS of the processing connected below) and returns code that waits for the event</td></tr>
+            <tr><td><code>runtime</code></td><td>Helper functions and the like used by the generated code. Bundled only into works that use that MOD's blocks</td></tr>
+            <tr><td><code>colour</code> / <code>tooltip</code></td><td>Hue / tooltip</td></tr>
+          </tbody>
+        </table>
+        <p>The <code>c</code> passed to <code>code</code> / <code>wrap</code>: <code>c.field(name)</code> / <code>c.number(name)</code> / <code>c.checked(name)</code> / <code>c.value(name, default)</code> / <code>c.statements(name)</code> / <code>c.selector(shape field name)</code> (that shape's CSS selector) / <code>c.json(value)</code> / <code>c.block</code>.</p>
+        <h3>Guarantees</h3>
+        <ul>
+          <li><strong>It also works inside the exported HTML.</strong> The exported page does not include the app's <code>AnimationApp</code>, so generated code cannot rely on <code>AnimationApp</code>. Pass any functions you need as a string in <code>runtime</code>.</li>
+          <li>The generated code is <strong>syntax-checked</strong> before export. If it is broken, only that block is stopped (expressions fall back to their default value) and a warning appears in the Coding tab. The same applies if <code>code()</code> throws an exception.</li>
+          <li>The contents of action blocks are wrapped in <code>try/catch</code>, so even if one fails at run time, other blocks keep running (the error appears in the console).</li>
+          <li><strong>Even if opened in an environment without the MOD installed, blocks are not discarded.</strong> They are kept with a "MOD not installed" marker, their contents survive re-saving, and they return to normal when the MOD is reinstalled (a warning is also shown).</li>
+          <li>MOD blocks that are not connected to any event do not run.</li>
+        </ul>
+        <div class="note"><strong>Cooperation between MODs:</strong> If you use the <strong>same type name</strong> for a value block's <code>output</code> and a socket's <code>check</code>, you can connect another MOD's blocks (different types will not connect). With <code>api.blocks.list({ modId, kind, category })</code> / <code>get(type)</code> / <code>listCategories()</code> / <code>onRegister(fn)</code> you can inspect other MODs' blocks or wait for their registration. Give <code>type</code> a name that does not overlap with others (<code>mod_&lt;MOD name&gt;_…</code> is recommended; it will not be registered if it overlaps with an existing block or another MOD).</div>
+      </section>
+
+      <section id="api-guard">
+        <h4 class="api-cat">Safety and operations</h4>
+        <h3>MOD permissions, namespaces, error isolation, logs, and dependencies</h3>
+        <div class="note"><strong>Important premise:</strong> A MOD is JavaScript that the user installs themselves, and it runs in the browser with the same privileges as the app. The "permissions" here are a mechanism that stops calls at the entrance of the MOD API. Their purpose is to <strong>have the MOD declare what it intends to do, show that to the user before installing, and stop it when it does an undeclared operation by accident or unexpectedly</strong>; they are <strong>not a safe isolation (sandbox) that confines malicious code</strong> (they cannot stop a MOD from touching <code>window</code> or <code>document</code> directly). Install only MODs you trust.</div>
+        <p>You can write the following items in <code>mod.json</code> (all optional; existing MODs that omit them keep working as before).</p>
+        <pre><code>{
+  "id": "my_mod", "name": "My MOD", "version": "1.2.0",
+  "apiVersion": "&gt;=1.2",
+  "permissions": ["ui", "shapes.read", "blocks", "data"],
+  "dependencies": { "base_mod": "^1.0" }
+}</code></pre>
+        <table class="api-table">
+          <thead><tr><th>Item</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>apiVersion</code></td><td>The range of MOD API versions required (<code>api.apiVersion</code>, currently <code>1.2.0</code>). A MOD that does not satisfy it cannot be installed, and at startup it is stopped with a reason. Ranges can be <code>*</code> <code>1.2</code> <code>^1.0</code> <code>~1.2</code> <code>&gt;=1.0 &lt;2</code>, and so on</td></tr>
+            <tr><td><code>permissions</code></td><td>Declaration of the operations used. <strong>Only for MODs that include it</strong>, undeclared operations are stopped (<code>ModPermissionError</code>) and id namespaces are also checked. MODs that omit it keep all features as before (no checks)</td></tr>
+            <tr><td><code>dependencies</code></td><td>IDs and version ranges of the MODs it depends on (<code>{ "base_mod": "^1.0" }</code>, or <code>["base_mod"]</code>). A MOD whose dependency is missing or does not match cannot be installed, and at startup the dependency is run first. When uninstalling a dependency, the MODs that depend on it are shown</td></tr>
+          </tbody>
+        </table>
+        <h3>List of permissions</h3>
+        <table class="api-table">
+          <thead><tr><th>Permission</th><th>Operations allowed</th></tr></thead>
+          <tbody>
+            <tr><td><code>ui</code></td><td><code>registerUI</code> / <code>registerFileMenuItem</code> / <code>registerTool</code> / <code>registerBrush</code> / <code>getUIArea</code></td></tr>
+            <tr><td><code>shapes.read</code></td><td><code>getSelected</code> / <code>getLayers</code> / <code>getObjectsBy*</code> / <code>isLayer*</code> / <code>getSceneSnapshot</code> / <code>scene.find, get, getSelection, getGroupMembers</code></td></tr>
+            <tr><td><code>shapes.write</code></td><td><code>addShape</code> / <code>addObject</code> / <code>updateObject</code> / <code>removeObject</code> / <code>setSelectedPatch</code> / <code>createLayer</code> / <code>registerShapeType</code> / <code>registerThreeRenderer</code> / the modifying methods of <code>scene</code></td></tr>
+            <tr><td><code>blocks</code></td><td><code>registerTriggerBlock</code> / <code>registerActionBlock</code> / <code>blocks.*</code></td></tr>
+            <tr><td><code>physics</code></td><td><code>physics.*</code></td></tr>
+            <tr><td><code>data</code></td><td><code>data.*</code> (the MOD's own data)</td></tr>
+            <tr><td><code>data.others</code></td><td>Read and write other MODs' data</td></tr>
+            <tr><td><code>events</code></td><td><code>on</code> / <code>off</code> / <code>once</code> / <code>physics.on</code></td></tr>
+            <tr><td><code>network</code></td><td><code>libraries.load</code> / <code>declare</code> / <code>get</code></td></tr>
+          </tbody>
+        </table>
+        <p><code>registerMod</code> / <code>toast</code> / <code>setStatus</code> / <code>redraw</code> / <code>getBounds</code> / <code>getCenter</code> / <code>getAsset</code> / <code>log</code> / <code>getModInfo</code> can be used without any permission.</p>
+        <h3>Namespaces</h3>
+        <p>Only for MODs that write <code>permissions</code>. The ids passed to <code>registerTool</code> / <code>registerBrush</code> / <code>registerUI</code> / <code>registerFileMenuItem</code> / <code>registerShapeType</code> / <code>registerTriggerBlock</code> / <code>registerActionBlock</code> / <code>blocks.register</code> / <code>blocks.registerCategory</code> must start with the MOD name (<code>my_mod_xxx</code> or <code>mod_my_mod_xxx</code>; <code>.</code> <code>:</code> <code>-</code> separators are also allowed). Otherwise <code>ModNamespaceError</code> is thrown. <code>data</code> is stopped if it points at a MOD name other than your own (unless you have <code>data.others</code>).</p>
+        <h3>Error isolation and stopping</h3>
+        <p>This applies to all ZIP MODs. Even if a callback the MOD passed (tools, brushes, shape drawing, UI, a block's <code>code</code>, handlers for <code>api.on</code> / <code>physics.on</code>, <code>data</code> migrations) throws an exception, it does not spread to the app and is recorded in that MOD's log. <strong>If it happens 5 times within 10 seconds, that MOD is stopped</strong> (its subscriptions are removed and later callbacks stop). "Stopped due to errors" and the reason appear in the MOD list, and reloading restores it. A failing <code>async</code> callback (a rejected Promise) is counted the same way, and a single call that takes <strong>longer than 250 ms</strong> is also counted as an error, because long calls freeze the screen.</p>
+        <h3>Logs</h3>
+        <p><code>api.log.info / warn / error / debug(...)</code> are kept in that MOD's own log (the latest 200 entries) and also output to the console. You can view and copy them with the "Log" button in the MOD list. They can also be read with <code>api.getModLogs(modId)</code> / <code>api.getModInfo(modId)</code> (permissions, stopped state, error count).</p>
+        <h3>Protecting the gateway</h3>
+        <p>Only for MODs that declare <code>permissions</code>. The app's API cannot be overwritten (<code>AnimationApp.registerUI = ...</code>, <code>delete AnimationApp.toast</code>, <code>physics.xxx = ...</code>, and so on; <code>ModPermissionError</code>). Assigning a new name goes into a per-MOD store and does not affect other MODs or the app. Legacy MODs without <code>permissions</code> can still overwrite as before, but a warning is logged.</p>
+        <p>A MOD that has <code>shapes.read</code> but not <code>shapes.write</code> receives <strong>copies</strong> of what <code>getSelected</code> / <code>getLayers</code> / <code>getObjectsBy*</code> / <code>getSceneSnapshot</code> / <code>scene.find・get・…</code> return, and of the contents of events delivered through <code>api.on</code> (changing them does not reach the real data). Declare <code>shapes.write</code> to get the real references.</p>
+        <h3>Other limits</h3>
+        <p>These apply to all MODs. <code>api.log</code> accepts up to 100 entries per second (the rest are omitted, and that is recorded in the log). At install time, the <code>id</code> in mod.json may contain only ASCII letters, digits, <code>_</code>, <code>-</code> and <code>.</code> (start with a letter or digit, up to 64 characters); the ZIP may be up to 30 MB, 500 files and 80 MB unpacked; paths containing <code>..</code> are not imported.</p>
+        <h3>The MOD's gateway</h3>
+        <p><strong>Only while</strong> a MOD's <code>main.js</code> is running, <code>window.AnimationApp</code> is a gateway dedicated to that MOD (<code>api.modId</code> and <code>api.log</code> are added). Hold it as <code>const api = window.AnimationApp;</code> at the top of <code>main.js</code> (if you reference <code>window.AnimationApp</code> asynchronously later, you get the real one that bypasses the gateway).</p>
+      </section>
+
+      <section id="api-events">
+        <h4 class="api-cat">Lifecycle</h4>
+        <h3>on / off / once — lifecycle events</h3>
+        <p>A MOD can subscribe to things that happen in the app. If there are no subscribers, the app does no extra work. Even if a handler throws an exception, it does not affect other handlers or the app (it appears in the console).</p>
+        <pre><code>const off = api.on("shapeAdd", e =&gt; console.log("added", e.id, e.shape));
+off();                                  // Unsubscribe (api.off("shapeAdd", fn) also works)
+api.once("projectLoad", e =&gt; { /* only once */ });
+api.eventTypes;                         // List of available event names</code></pre>
+        <table class="api-table">
+          <thead><tr><th>Event</th><th>When it is delivered</th><th>Values received (in addition to <code>e.type</code>)</th></tr></thead>
+          <tbody>
+            <tr><td><code>projectNew</code></td><td>A new work was created</td><td><code>width</code>, <code>height</code></td></tr>
+            <tr><td><code>projectLoad</code></td><td>A work (.mlc or sample) was loaded</td><td><code>name</code></td></tr>
+            <tr><td><code>projectSave</code></td><td>An .mlc was saved</td><td><code>name</code></td></tr>
+            <tr><td><code>shapeAdd</code></td><td>A shape was added</td><td><code>id</code>, <code>shape</code></td></tr>
+            <tr><td><code>shapeChange</code></td><td>A shape's contents changed</td><td><code>id</code>, <code>shape</code>, <code>changed</code> (array of the item names that changed)</td></tr>
+            <tr><td><code>shapeRemove</code></td><td>A shape was removed</td><td><code>id</code>, <code>shape</code> (the object just before removal)</td></tr>
+            <tr><td><code>selectionChange</code></td><td>The selection changed</td><td><code>selected</code> (id of the main selection), <code>ids</code></td></tr>
+            <tr><td><code>previewStart</code> / <code>previewStop</code></td><td>Entered / left the Canvas tab (preview)</td><td>—</td></tr>
+            <tr><td><code>exportStart</code> / <code>exportEnd</code></td><td>HTML export started / finished</td><td><code>format</code>; <code>exportEnd</code> has <code>ok</code> (<code>name</code> on success, <code>error</code> on failure)</td></tr>
+            <tr><td><code>modEnable</code> / <code>modDisable</code></td><td>A MOD was enabled, disabled, or uninstalled</td><td><code>id</code>, <code>reason</code> (<code>toggle</code> / <code>uninstall</code>)</td></tr>
+          </tbody>
+        </table>
+        <p>Shape and selection events are delivered by diffing against the previous state on every redraw (decided once per frame). Changes from Undo/Redo and from other MODs are also delivered. <strong>In works with a very large number of shapes, things get slightly heavier while subscribed.</strong> Right after a work is loaded or newly created, the existing shapes are not reported in bulk as "added" (only <code>projectLoad</code> / <code>projectNew</code> are delivered).</p>
+        <div class="note">When <code>modEnable</code> / <code>modDisable</code> is delivered, the MOD has not stopped yet. The actual switch happens from the next load. You can do cleanup and saving here.</div>
+      </section>
+
+      <section id="api-data">
+        <h4 class="api-cat">MOD data</h4>
+        <h3>data — saving MOD-specific data</h3>
+        <p>Saves and restores each MOD's settings and data inside the <code>.mlc</code> file (<code>modData</code>).</p>
+        <pre><code>api.data.set("my_mod", "settings", { grid: 20, theme: "dark" });
+api.data.get("my_mod", "settings");            // → { grid: 20, theme: "dark" }
+api.data.get("my_mod", "nothing", 5);          // → 5 (default when missing)
+api.data.get("my_mod");                         // → all of that MOD's data
+
+// When you change the data format: register "the current format version" and a function that updates old data
+api.data.registerMigration("my_mod", {
+  version: 2,
+  migrate(data, fromVersion) { return { ...data, grid: data.gridSize ?? 20 }; }
+});</code></pre>
+        <table class="api-table">
+          <thead><tr><th>Method</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>set(modId, key, value)</code> / <code>setAll(modId, obj)</code></td><td>Saves. Only values that can be JSON are allowed (a function throws <code>TypeError</code>). The limit per MOD is 1MB (exceeding it throws <code>RangeError</code>; nothing changes on failure)</td></tr>
+            <tr><td><code>get(modId, key?, fallback?)</code></td><td>Retrieves. What is returned is a copy, so changing it does not change what is saved</td></tr>
+            <tr><td><code>remove(modId, key)</code> / <code>clear(modId)</code> / <code>has(modId, key?)</code> / <code>list()</code></td><td>Delete, check, and list MODs that have data</td></tr>
+            <tr><td><code>registerMigration(modId, {version, migrate})</code></td><td>The current data format version (an integer of 1 or more) and the migration function. If the saved data is older, <code>migrate(data, fromVersion)</code> is called right away. On failure the original data remains</td></tr>
+            <tr><td><code>getVersion(modId)</code> / <code>status(modId)</code></td><td><code>status</code> is <code>ok</code> / <code>needsMigration</code> / <code>newer</code> (a format newer than this MOD) / <code>missingMod</code> (the MOD is not installed) / <code>none</code></td></tr>
+            <tr><td><code>getMissingMods()</code></td><td>IDs of MODs that this work needs but that are not currently installed</td></tr>
+          </tbody>
+        </table>
+        <p>Even if opened in an environment without the MOD installed, the data is kept rather than discarded, and remains as-is after re-saving. A MOD that has stored data is treated as a "required MOD", and a warning appears when the work is opened without it. Old files without <code>modData</code> can still be opened as they are. Broken entries are ignored. Creating a new work empties it.</p>
+        <div class="note">MOD data is <strong>not subject to Undo/Redo</strong> (it is saved separately from shapes). Calling <code>set</code> marks the work as "unsaved".</div>
+      </section>
+
+      <section id="api-scene">
+        <h4 class="api-cat">Shape and layer operations</h4>
+        <h3>scene — bulk operations on shapes and layers</h3>
+        <p>Search, bulk update, duplicate, group, and move between layers, plus <code>transaction()</code>, which bundles multiple operations into <strong>a single Undo</strong>. For <code>targets</code> you can pass a shape object, a shape id, an array of those, or a predicate function <code>(shape) =&gt; boolean</code>. Every operation is a single Undo (when called inside a <code>transaction</code>, they are combined into the one outer step).</p>
+        <pre><code>const s = api.scene;
+s.transaction(() =&gt; {                           // One Undo for the whole thing. If an exception occurs midway, everything is rolled back
+  const boxes = s.find({ type: "rect", nameIncludes: "box" });
+  s.update(boxes, shape =&gt; ({ color: "#ff0000" }));
+  const copies = s.duplicate(boxes, { dx: 100, dy: 0 });
+  s.group(copies);
+}, "Duplicate boxes");</code></pre>
+        <table class="api-table">
+          <thead><tr><th>Method</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>find(query)</code> / <code>get(idOrShape)</code></td><td><code>query</code>: <code>type</code>, <code>types[]</code>, <code>name</code> (string/RegExp), <code>nameIncludes</code>, <code>layerId</code>, <code>groupId</code>, <code>modId</code>, <code>engine</code>, <code>hidden</code>, <code>selected</code>, <code>where(fn)</code></td></tr>
+            <tr><td><code>add(shape or array)</code></td><td>Adds shapes and returns an array of the added shapes (defaults are the same as <code>addShape</code>)</td></tr>
+            <tr><td><code>update(targets, patch or (shape)=&gt;patch)</code></td><td>Bulk update</td></tr>
+            <tr><td><code>remove(targets)</code> / <code>move(targets, dx, dy)</code></td><td>Remove (returns the count) / move (the app handles the coordinates for each shape kind)</td></tr>
+            <tr><td><code>duplicate(targets, {dx, dy, layerId})</code></td><td>Duplicate (by default 16px to the lower right). Shapes that were in the same group become a new single group</td></tr>
+            <tr><td><code>group(targets)</code> / <code>ungroup(targets or groupId)</code> / <code>getGroupMembers(groupId)</code></td><td>Group two or more (returns the <code>groupId</code>) / ungroup / list members</td></tr>
+            <tr><td><code>getSelection()</code> / <code>select(targets)</code></td><td>Get and change the selection</td></tr>
+            <tr><td><code>moveToLayer(targets, layerId)</code></td><td>Move shapes to another layer (not to a folder)</td></tr>
+            <tr><td><code>updateLayer(layerId, patch)</code></td><td>Only <code>name</code>, <code>color</code>, <code>visible</code>, <code>locked</code>, <code>opacity</code>, <code>blendMode</code>, <code>collapsed</code> can be changed</td></tr>
+            <tr><td><code>moveLayer(layerId, {to, parentId})</code></td><td>Order (0 = bottom-most) and moving in/out of folders (<code>parentId: null</code> moves it out; a layer cannot be put inside itself)</td></tr>
+            <tr><td><code>transaction(fn, label?)</code></td><td>Bundles synchronous work into one Undo. If <code>fn</code> throws, both the shapes and the history are restored. If nothing changed, nothing is added to the history. Promises are not awaited</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="api-physics">
+        <h4 class="api-cat">Physics</h4>
+        <h3>physics — control, reading, and events</h3>
+        <p><code>api.physics</code> works <strong>only while physics is running in the Canvas tab (preview)</strong>. When it is not running, it returns <code>false</code> / <code>null</code> / <code>[]</code> and does not throw. First check with <code>isRunning()</code>. For <code>target</code> you can pass a shape object, a shape id, or <code>"el-&lt;id&gt;"</code>. Existing APIs are unchanged (additions only).</p>
+        <pre><code>if (api.physics.isRunning()) {
+  api.physics.setVelocity(shape, 600, -300);   // px/sec (has no effect on fixed shapes)
+  const b = api.physics.getBody(shape);        // { id, cls, x, y, angle, vx, vy, spin, mass, fixed, sleeping, broken, health, maxHealth, ... }
+}
+
+const off = api.physics.on("broken", e =&gt; api.toast("ti-bolt", e.id + " broke"));
+// Call off() to unsubscribe. The subscription persists even if you reopen the canvas.
+api.physics.on("collision", e =&gt; console.log(e.id, e.detail.speed), { target: shape });</code></pre>
+        <table class="api-table">
+          <thead><tr><th>Kind</th><th>Methods</th></tr></thead>
+          <tbody>
+            <tr><td>State</td><td><code>isRunning()</code> / <code>getInfo()</code> → <code>{simTime, simSteps, debris, links, awake, bodyCount}</code> / <code>events</code> (list of event names)</td></tr>
+            <tr><td>Reading</td><td><code>getBody(target)</code> / <code>getBodies()</code></td></tr>
+            <tr><td>Moving</td><td><code>setVelocity(t,vx,vy)</code> / <code>addVelocity(t,vx,vy)</code> / <code>applyForce(t,fx,fy)</code> / <code>applyTorque(t,n)</code> / <code>setAngularVelocity(t,deg/sec)</code> / <code>setLock(t,"free"|"norot"|"h"|"v"|"pin")</code> / <code>setGravity(x,y)</code> / <code>pause()</code> / <code>resume()</code></td></tr>
+            <tr><td>Fixing / resetting</td><td><code>fix(t)</code> / <code>release(t)</code> / <code>reset(t)</code> / <code>makeDraggable(t)</code></td></tr>
+            <tr><td>Material / properties</td><td><code>setMaterial(t,kind)</code> / <code>setMass(t,m)</code> / <code>setDurability(t,v)</code></td></tr>
+            <tr><td>Destruction / durability</td><td><code>damage(t,n)</code> / <code>heal(t,n)</code> / <code>repair(t)</code> / <code>crack(t)</code> / <code>shatter(t)</code> / <code>explode(t,radius,strength)</code></td></tr>
+            <tr><td>Rope / spring</td><td><code>connectSpring(a,b,stiffness,length)</code> / <code>connectRope(a,b,length,slack)</code> / <code>unlink(t)</code> / <code>cutRope(a,b,position%)</code></td></tr>
+            <tr><td>General</td><td><code>command(action, target, x, y, other)</code> (the same command names as the blocks; use this for anything not in the methods above)</td></tr>
+            <tr><td>Events</td><td><code>on(type, handler, {target})</code> → unsubscribe function</td></tr>
+          </tbody>
+        </table>
+        <p>Event <code>type</code>: <code>collision</code> (detail: other, speed, energy) / <code>cracked</code> / <code>chipped</code> / <code>broken</code> / <code>health</code> (detail: health, percent) / <code>repaired</code> / <code>cut</code> / <code>grab</code> / <code>release</code>. The <code>handler</code> receives <code>{ type, id, cls, detail }</code>.</p>
+        <div class="note">Physics cannot be rewound. Changes made by rules or MODs return to the initial state when you reopen the preview. Giving velocity or force to a fixed shape has no effect (same as the blocks).</div>
+      </section>
+
+      <section id="api-libraries">
+        <h4 class="api-cat">External libraries</h4>
+        <h3>libraries.load / declare / get / has / list</h3>
+        <p>The only gateway for a MOD to load external libraries such as Three.js or a physics engine from a CDN or elsewhere. By design, the text editor and AI-generated code cannot insert a <code>&lt;script&gt;</code> that points directly to an external URL, so loading always goes through this <code>api.libraries</code>.</p>
+        <pre><code>// Declare + load immediately (the library itself is returned via a Promise)
+const THREE = await api.libraries.load({
+  id: "three",              // Uses name when omitted
+  name: "Three.js",
+  type: "script",           // "script" (default, UMD global) | "module" (ES Module)
+  url: "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js",
+  globalName: "THREE"       // For type: "script", the variable name to take from window after loading
+});
+
+// Declaration only, to "make it available" (does not load immediately)
+api.libraries.declare("cannon", {
+  name: "Cannon-es",
+  type: "module",
+  url: "https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"
+});
+
+// Check that it is registered, then get it (loads only the first time; later calls return the cache)
+if (api.libraries.has("cannon")) {
+  const CANNON = await api.libraries.get("cannon");
+}
+
+// List of registered libraries
+api.libraries.list();
+// → [{ id, name, description, source, globalName }, ...]</code></pre>
+        <p>Specifying a custom function in <code>opts.load</code> passed to <code>load</code> lets you handle special loading logic other than UMD (for example, when the global variable name is determined dynamically). What you declare in the <code>libraries</code> field of <code>mod.json</code> is also treated internally the same as this <code>declare()</code>.</p>
+      </section>
+
+      <section id="patterns">
+        <h2>Common patterns</h2>
+        <p>Here are implementation patterns that come up often in real MOD development, with code examples.</p>
+
+        <h3>Syncing with the property panel</h3>
+        <p>When you want to change the selected shape's properties from custom UI, call <code>setSelectedPatch</code> inside an event listener.</p>
+        <pre><code>document.getElementById("my-slider").addEventListener("input", function () {
+  api.setSelectedPatch({ myProp: Number(this.value) });
+});</code></pre>
+
+        <h3>Adding custom UI to the right panel</h3>
+        <p>Get the DOM elements in <code>registerUI</code>'s <code>onMount</code> and attach events. It is safest to combine it with <code>api.getSelected()</code> and check the kind of the selected shape before updating.</p>
+        <pre><code>api.registerUI({
+  id: "my_ui",
+  position: "right",
+  title: "Options",
+  html: `&lt;label&gt;Size &lt;input id="my-size" type="range" min="10" max="200" value="60"&gt;&lt;/label&gt;`,
+  onMount(wrap, api) {
+    wrap.querySelector("#my-size").addEventListener("input", function () {
+      const s = api.getSelected();
+      if (s && s.type === "my_shape") api.setSelectedPatch({ r: Number(this.value) });
+    });
+  }
+});</code></pre>
+
+        <h3>Adding an export item to the File menu</h3>
+        <p>You can get the whole scene with <code>getSceneSnapshot()</code>, convert it to any format, and export it.</p>
+        <pre><code>api.registerFileMenuItem({
+  id: "my_export",
+  label: "Export as JSON",
+  icon: "ti-file-export",
+  onClick(api) {
+    const scene = api.getSceneSnapshot();
+    const blob = new Blob([JSON.stringify(scene, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "scene.json"; a.click();
+    URL.revokeObjectURL(url);
+    api.toast("ti-check", "Export complete");
+  }
+});</code></pre>
+
+        <h3>Placing shapes on the canvas with the mouse</h3>
+        <p>This is the standard pattern when building a custom tool. Record the start point on <code>mousedown</code> and call <code>addShape</code> on <code>mouseup</code>. Always include <code>e.stopImmediatePropagation()</code> so it does not conflict with other tools.</p>
+        <pre><code>const cv = document.getElementById("cv");
+let drawing = false, startX = 0, startY = 0;
+
+function canvasPos(e) {
+  const r = cv.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+
+cv.addEventListener("mousedown", function (e) {
+  if (api.activeModTool?.id !== "my_tool") return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  const p = canvasPos(e);
+  startX = p.x; startY = p.y;
+  drawing = true;
+}, true);
+
+cv.addEventListener("mouseup", function (e) {
+  if (!drawing || api.activeModTool?.id !== "my_tool") return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  drawing = false;
+
+  const p = canvasPos(e);
+  const x = Math.min(startX, p.x);
+  const y = Math.min(startY, p.y);
+  const w = Math.max(10, Math.abs(p.x - startX));
+  const h = Math.max(10, Math.abs(p.y - startY));
+
+  api.addShape({ type: "my_shape", name: "My Shape", x, y, w, h });
+
+  // Deselect the tool and return to the select tool
+  api.activeModTool = null;
+  document.querySelectorAll(".rp-btn[data-mod-tool]")
+          .forEach(b => b.classList.remove("active"));
+  if (window.setTool) window.setTool("select");
+}, true);</code></pre>
+
+        <h3>Adding custom blocks to the Coding tab</h3>
+        <p>You can add new blocks that combine the existing triggers/actions (click, scroll, scale, move, ...). Toolbox display, CSS/JS generation, and warning checks come along automatically, so all you need to write is the block's appearance and how it combines. See <a href="#api-registerTriggerBlock">registerTriggerBlock / registerActionBlock</a> for details.</p>
+
+        <h3>Animating added shapes in the Coding tab</h3>
+        <p>Shapes added with <code>addShape</code> appear in the Coding tab's shape selector just like regular shapes. No special handling is needed to animate them.</p>
+      </section>
+
+      <section id="checklist">
+        <h2>Checklist</h2>
+        <p>Before publishing or sharing a MOD, check the following items.</p>
+        <ul class="checklist">
+          <li>The <code>id</code> in <code>mod.json</code> matches the folder name</li>
+          <li><code>main.js</code> is wrapped in an immediately invoked function <code>(function(){ ... })()</code></li>
+          <li>There is an existence check for <code>api</code> (<code>if (!api) return;</code>)</li>
+          <li><code>registerMod()</code> is called first</li>
+          <li><code>ctx.save()</code> / <code>ctx.restore()</code> are used inside <code>draw()</code></li>
+          <li><code>getBounds()</code> returns a correct bounding box</li>
+          <li>Mouse events use <code>e.preventDefault()</code> + <code>e.stopImmediatePropagation()</code></li>
+        </ul>
+      </section>
+
+      <section id="samples">
+        <h2>Sample MODs</h2>
+        <p>No sample MODs are bundled. The code examples in "Quick start" and "Common patterns" on this page serve as starting points that work as they are.</p>
+        <p>The same steps are also covered in <a href="MOD_DEVELOPMENT_GUIDE.md">MOD_DEVELOPMENT_GUIDE.md</a>.</p>
+      </section>
+    </main>
+  </div>
+
+  <footer><div class="footer-inner">WEBAnimationMaker Documentation</div></footer>
+
+  <script>
+    // Scroll spy for the sidebar TOC (highlights the section currently in view)
+    (function () {
+      var links = Array.prototype.slice.call(document.querySelectorAll('.doc-toc a'));
+      if (!links.length) return;
+      var map = {};
+      links.forEach(function (a) {
+        var id = a.getAttribute('href').slice(1);
+        var el = document.getElementById(id);
+        if (el) map[id] = a;
+      });
+      var ids = Object.keys(map);
+      if (!ids.length) return;
+
+      var observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          var link = map[entry.target.id];
+          if (!link) return;
+          if (entry.isIntersecting) {
+            links.forEach(function (a) { a.classList.remove('active'); });
+            link.classList.add('active');
+          }
+        });
+      }, { rootMargin: '-15% 0px -75% 0px', threshold: 0 });
+
+      ids.forEach(function (id) { observer.observe(document.getElementById(id)); });
+    })();
+  </script>
+</body>
+</html>
