@@ -434,6 +434,7 @@ MODはZIPファイルをローカルからインストールして使います
 - **署名・チェックサム・更新の確認** — ECDSA（P-256）＋ SHA-256 の署名（`tools/mod-sign.mjs`）、インストール時のSHA-256表示、`updateUrl` による更新の確認
 - **ブロックのループ暴走止め** — MODのブロックが出す `while` / `for` が3秒以上回り続けると、プレビューや書き出しHTMLの中でも止める
 - **サンドボックスMOD** — `mod.json` に `isolation: "sandbox"` を書くと、画面・保存領域・通信から隔離して動かす
+- **tabs.\*** — MODが画面上部に独自のタブを足せる（`api.tabs.register` / `open` / `onChange`、権限 `tabs`）
 - libraries.load() / libraries.declare() / libraries.get() / libraries.has() / libraries.list()（外部ライブラリの登録・利用）
 
 ---
@@ -481,6 +482,7 @@ node mod-perm-revoke.mjs chromium       # 権限をあとから外す
 node mod-loop-guard.mjs chromium        # MODブロックのループ保護
 node mod-signing.mjs chromium           # チェックサム・署名・更新の確認
 node mod-sandbox.mjs chromium           # サンドボックスMOD（隔離・通信の遮断・ハング停止）
+node mod-tabs.mjs chromium              # MOD: 独自のタブ（api.tabs）
 node mod-hardening.mjs chromium         # MOD: 上書き禁止・非同期エラー・遅い処理・ログ流量・読み取り専用の複製
 node phys-lab.mjs chromium             # 物理の安定性（すり抜け・積み重ね・多数・リークなど）
 node phys-perf.mjs <アプリの場所> out.json chromium   # 物理の性能測定（engine に chrome も指定可）

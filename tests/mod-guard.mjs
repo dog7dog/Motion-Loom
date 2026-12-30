@@ -45,7 +45,7 @@ const mod = id => P(id => { const m = LoadedZipMods.find(x => x.id === id); retu
 await test('バージョン範囲の判定', async () => {
   const r = await P(() => { const s = mlcModGuard.satisfies; return [s('1.2.0', '*'), s('1.2.0', '^1.0'), s('1.2.0', '>=1.3'), s('1.2.0', '>=1.0 <2'), s('1.2.0', '~1.2'), s('1.2.0', '~1.1'), s('1.2.0', '1'), s('1.2.0', '2'), s('1.2.0', '1.2.0'), s('1.2.0', '<1.2.0')]; });
   assert.deepEqual(r, [true, true, false, true, true, false, true, false, true, false]);
-  assert.equal(await P(() => AnimationApp.apiVersion), '1.3.0');
+  assert.equal(await P(() => AnimationApp.apiVersion), '1.4.0');
 });
 
 await test('従来形式（permissions なし）のMOD: 全機能が使え、ログとエラー隔離も効く', async () => {

@@ -59,6 +59,7 @@
         <a class="sub" href="#api-data">data (MOD data)</a>
         <a class="sub" href="#api-settings">settings (MOD settings)</a>
         <a class="sub" href="#api-dialog">dialog</a>
+        <a class="sub" href="#api-tabs">tabs (custom tabs)</a>
         <a class="sub" href="#api-scene">scene (bulk operations)</a>
         <a class="sub" href="#api-physics">physics</a>
         <a class="sub" href="#api-libraries">libraries</a>
@@ -224,6 +225,7 @@
           <a href="#api-data">data</a>
           <a href="#api-settings">settings</a>
           <a href="#api-dialog">dialog</a>
+          <a href="#api-tabs">tabs</a>
           <a href="#api-scene">scene</a>
           <a href="#api-physics">physics</a>
           <a href="#api-libraries">libraries</a>
@@ -616,7 +618,7 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["when the app is 
         <table class="api-table">
           <thead><tr><th>Item</th><th>Description</th></tr></thead>
           <tbody>
-            <tr><td><code>apiVersion</code></td><td>The range of MOD API versions required (<code>api.apiVersion</code>, currently <code>1.3.0</code>). A MOD that does not satisfy it cannot be installed, and at startup it is stopped with a reason. Ranges can be <code>*</code> <code>1.2</code> <code>^1.0</code> <code>~1.2</code> <code>&gt;=1.0 &lt;2</code>, and so on</td></tr>
+            <tr><td><code>apiVersion</code></td><td>The range of MOD API versions required (<code>api.apiVersion</code>, currently <code>1.4.0</code>). A MOD that does not satisfy it cannot be installed, and at startup it is stopped with a reason. Ranges can be <code>*</code> <code>1.2</code> <code>^1.0</code> <code>~1.2</code> <code>&gt;=1.0 &lt;2</code>, and so on</td></tr>
             <tr><td><code>permissions</code></td><td>Declaration of the operations used. <strong>Only for MODs that include it</strong>, undeclared operations are stopped (<code>ModPermissionError</code>) and id namespaces are also checked. MODs that omit it keep all features as before (no checks)</td></tr>
             <tr><td><code>isolation</code></td><td>Write <code>"sandbox"</code> to run the MOD in a place isolated from the app (<code>permissions</code> is required; <code>network</code> cannot be used). See "<a href="#api-sandbox">Sandbox MODs</a>"</td></tr>
             <tr><td><code>updateUrl</code></td><td>Where to check for updates (https). It is queried only when the user presses "Check for updates" in the MOD list. See "<a href="#api-distribution">Distribution</a>"</td></tr>
@@ -636,6 +638,7 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["when the app is 
             <tr><td><code>data.others</code></td><td>Read and write other MODs' data</td></tr>
             <tr><td><code>events</code></td><td><code>on</code> / <code>off</code> / <code>once</code> / <code>physics.on</code></td></tr>
             <tr><td><code>network</code></td><td><code>libraries.load</code> / <code>declare</code> / <code>get</code></td></tr>
+            <tr><td><code>tabs</code></td><td><code>tabs.register</code> / <code>unregister</code> / <code>open</code> (<code>tabs.getActive</code> / <code>list</code> need no permission; <code>tabs.onChange</code> needs <code>events</code>)</td></tr>
           </tbody>
         </table>
         <p><code>registerMod</code> / <code>toast</code> / <code>setStatus</code> / <code>redraw</code> / <code>getBounds</code> / <code>getCenter</code> / <code>getAsset</code> / <code>log</code> / <code>getModInfo</code> / <code>settings.*</code> can be used without any permission.</p>
@@ -752,6 +755,7 @@ api.eventTypes;                         // List of available event names</code><
             <tr><td><code>previewStart</code> / <code>previewStop</code></td><td>Entered / left the Canvas tab (preview)</td><td>—</td></tr>
             <tr><td><code>exportStart</code> / <code>exportEnd</code></td><td>HTML export started / finished</td><td><code>format</code>; <code>exportEnd</code> has <code>ok</code> (<code>name</code> on success, <code>error</code> on failure)</td></tr>
             <tr><td><code>modEnable</code> / <code>modDisable</code></td><td>A MOD was enabled, disabled, or uninstalled</td><td><code>id</code>, <code>reason</code> (<code>toggle</code> / <code>uninstall</code>)</td></tr>
+            <tr><td><code>tabChange</code></td><td>The tab was switched (built-in tabs included; not delivered when the same tab is reopened)</td><td><code>id</code> (the tab opened), <code>previous</code> (the tab left)</td></tr>
             <tr><td><code>dataChange</code></td><td>The contents of <code>api.data</code> changed (<code>set</code> / <code>setAll</code> / <code>remove</code> / <code>clear</code>, undo / redo)</td><td><code>modId</code>, <code>key</code> (<code>null</code> when several keys changed at once), <code>source</code> (<code>set</code> / <code>setAll</code> / <code>remove</code> / <code>clear</code> / <code>undo</code>)</td></tr>
           </tbody>
         </table>
@@ -844,6 +848,40 @@ const speed = api.settings.get('speed');</code></pre>
   { key: 'col', type: 'color', label: 'Color', default: '#ffcc00' }
 ] });
 if (r) makeStars(r.n, r.col);</code></pre>
+      </section>
+
+      <section id="api-tabs">
+        <h3>tabs — Custom tabs</h3>
+        <p>A MOD can add its own tabs to the tabs at the top of the screen (Design / Coding / Text Editor / Canvas). When the tab is opened, a full-screen dedicated area (a container) appears, and you can build any screen you like in it. The permission is <code>tabs</code> (<code>getActive</code> / <code>list</code> need none; <code>onChange</code> needs <code>events</code>). A MOD that declares permissions must start the tab <code>id</code> with the MOD name (such as <code>my_mod_notes</code>).</p>
+<pre><code>const api = window.AnimationApp;
+api.tabs.register({
+  id: 'my_mod_notes', title: 'Notes', icon: 'ti-notebook', tooltip: 'Notes for this project',
+  render(container) { container.innerHTML = '&lt;textarea id="t"&gt;&lt;/textarea&gt;'; },        // once, the first time it is opened
+  onShow(container, info) { /* every time it is opened. info = { id, previous } */ },
+  onHide(container) { /* every time you move to another tab */ }
+});
+api.tabs.open('my_mod_notes');
+api.tabs.onChange(e =&gt; console.log(e.previous, '→', e.id));</code></pre>
+        <table class="api-table">
+          <thead><tr><th>Method</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>register(spec)</code></td><td>Adds a tab. Returns <code>true</code> if added, <code>false</code> if the same <code>id</code> already exists. Throws <code>TypeError</code> if the <code>id</code> is invalid (starts with a letter; ASCII letters, digits, <code>_</code>, <code>-</code>; up to 64 characters; the built-in <code>design</code> <code>coding</code> <code>editor</code> <code>canvas</code> are not allowed)</td></tr>
+            <tr><td><code>unregister(id)</code></td><td>Removes <strong>a tab you added</strong>. If it is open, returns to Design. Returns <code>true</code> if removed</td></tr>
+            <tr><td><code>open(id)</code></td><td>Opens a tab (built-in tabs too). Returns <code>false</code> for a nonexistent <code>id</code></td></tr>
+            <tr><td><code>getActive()</code></td><td>The <code>id</code> of the tab currently open (built-in ones are <code>design</code> / <code>coding</code> / <code>editor</code> / <code>canvas</code>)</td></tr>
+            <tr><td><code>list()</code></td><td>A list of built-in and custom tabs <code>[{ id, title, icon, builtin, owner, active }]</code></td></tr>
+            <tr><td><code>onChange(fn)</code></td><td>When the tab is switched, <code>fn({ id, previous })</code>. Returns a function that unsubscribes (same as <code>api.on('tabChange', fn)</code>)</td></tr>
+            <tr><td><code>getContainer(id)</code></td><td>The screen (DOM) of <strong>a tab you added</strong>. <code>null</code> for other MODs' tabs</td></tr>
+          </tbody>
+        </table>
+        <p>Fields of <code>register</code>: <code>id</code> (required), <code>title</code> (up to 30 characters; defaults to <code>id</code>), <code>icon</code> (a Tabler Icons name such as <code>ti-star</code>; defaults to <code>ti-puzzle</code>), <code>tooltip</code>, <code>after</code> (place it after this tab; the <code>id</code> of a built-in or custom tab; defaults to the very end), <code>render</code> / <code>onShow</code> / <code>onHide</code>.</p>
+        <ul>
+          <li>While a custom tab is open, the Design screen's shortcuts (delete, switching tools, etc.) do not work (same as Coding and Canvas).</li>
+          <li>Exceptions in <code>render</code> / <code>onShow</code> / <code>onHide</code> do not spread to the app and are counted as MOD errors.</li>
+          <li>When the MOD stops, or the <code>tabs</code> permission is revoked, that MOD's tabs disappear.</li>
+          <li>Not available to sandbox MODs.</li>
+          <li>Sample: <code>mod-samples/tab_notes</code> (a notes tab. It saves to <code>api.data</code> and follows Undo / Redo too).</li>
+        </ul>
       </section>
 
       <section id="api-scene">

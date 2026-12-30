@@ -431,6 +431,7 @@ api.eventTypes;                         // 使えるイベント名の一覧
 | `previewStart` / `previewStop` | キャンバスタブ（プレビュー）に入った／出た | — |
 | `exportStart` / `exportEnd` | HTML書き出しの開始／終了 | `format`, `exportEnd` は `ok`（成功なら `name`、失敗なら `error`） |
 | `modEnable` / `modDisable` | MODの有効化・無効化・アンインストール | `id`, `reason`（`toggle` / `uninstall`） |
+| `tabChange` | タブが切り替わった（組み込みのタブも含む。同じタブを開き直したときは届かない） | `id`（開いたタブ）, `previous`（離れたタブ） |
 | `dataChange` | `api.data` の中身が変わった（`set` / `setAll` / `remove` / `clear`、元に戻す／やり直す） | `modId`, `key`（まとめて変えたときは `null`）, `source`（`set` / `setAll` / `remove` / `clear` / `undo`） |
 
 - 図形と選択のイベントは、描き直しのたびに前回との差分を調べて届けます（1フレームに1回まとめて判定）。
@@ -586,7 +587,7 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["アプリの準�
 
 | 項目 | 説明 |
 |---|---|
-| `apiVersion` | 必要な MOD API のバージョン範囲（`api.apiVersion`、いまは `1.3.0`）。満たさないMODは入れられず、起動時は理由つきで止まる。範囲は `*` `1.2` `^1.0` `~1.2` `>=1.0 <2` など |
+| `apiVersion` | 必要な MOD API のバージョン範囲（`api.apiVersion`、いまは `1.4.0`）。満たさないMODは入れられず、起動時は理由つきで止まる。範囲は `*` `1.2` `^1.0` `~1.2` `>=1.0 <2` など |
 | `permissions` | 使う操作の宣言。**書いたMODだけ**、宣言のない操作が止まり（`ModPermissionError`）、idの名前空間も確認される。書かないMODは従来どおり全機能（確認はしない） |
 | `isolation` | `"sandbox"` を書くと、本体から隔離された場所で動く（`permissions` が必須。`network` は使えない）。詳しくは「サンドボックスMOD」 |
 | `updateUrl` | 更新の確認先（https）。MOD一覧の「更新を確認」で、利用者が押したときだけ問い合わせる。詳しくは「配布」 |
@@ -605,6 +606,7 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["アプリの準�
 | `data.others` | 他のMODのデータを読み書きする |
 | `events` | `on` / `off` / `once` / `physics.on` |
 | `network` | `libraries.load` / `declare` / `get` |
+| `tabs` | `tabs.register` / `unregister` / `open`（`tabs.getActive` / `list` は権限なし、`tabs.onChange` は `events`） |
 
 `registerMod` / `toast` / `setStatus` / `redraw` / `getBounds` / `getCenter` / `getAsset` / `log` / `getModInfo` / `settings.*` は権限なしで使えます。
 
@@ -789,6 +791,43 @@ AnimationApp.registerFileMenuItem({ id: id + '_reset', label: '数を戻す', ic
 > **安全の度合い**: 画面・保存領域・通信・本体の変数から隔離されますが、ブラウザの仕組みを使った対策であり、「絶対に安全」ではありません。
 > たとえば WebRTC のように、CSP では止められない通信手段がブラウザにはあります。信頼できないMODは入れないのが基本です。
 > 隔離されるのは「サンドボックスMOD」だけで、`isolation` を書かない従来のMODは、これまでどおり本体と同じ場所で動きます。
+
+---
+
+## tabs — 独自のタブ
+
+画面上部のタブ（デザイン / コーディング / テキストエディタ / キャンバス）に、MODが独自のタブを足せます。タブを開くと、画面いっぱいの専用の場所（コンテナ）が出るので、そこに好きな画面を作れます。
+権限は `tabs`（`getActive` / `list` は不要、`onChange` は `events`）。権限を宣言したMODは、タブの `id` を MOD名で始めます（`my_mod_notes` など）。
+
+```js
+const api = window.AnimationApp;
+api.tabs.register({
+  id: 'my_mod_notes', title: 'メモ', icon: 'ti-notebook', tooltip: 'この作品のメモ',
+  render(container) { container.innerHTML = '<textarea id="t"></textarea>'; },        // 初めて開くときに1回
+  onShow(container, info) { /* 開くたびに。info = { id, previous } */ },
+  onHide(container) { /* 別のタブへ移るたびに */ }
+});
+api.tabs.open('my_mod_notes');
+api.tabs.onChange(e => console.log(e.previous, '→', e.id));
+```
+
+| メソッド | 内容 |
+|---|---|
+| `register(spec)` | タブを足す。足せたら `true`、同じ `id` がすでにあれば `false`。`id` が不正（英字から始まる半角の英数字・`_`・`-`、64文字以内。組み込みの `design` `coding` `editor` `canvas` は不可）なら `TypeError` |
+| `unregister(id)` | **自分が足した**タブを消す。開いていれば、デザインに戻る。消せたら `true` |
+| `open(id)` | タブを開く（組み込みのタブも可）。存在しない `id` は `false` |
+| `getActive()` | いま開いているタブの `id`（組み込みは `design` / `coding` / `editor` / `canvas`） |
+| `list()` | 組み込みと独自のタブの一覧 `[{ id, title, icon, builtin, owner, active }]` |
+| `onChange(fn)` | タブが切り替わったとき `fn({ id, previous })`。解除する関数を返す（`api.on('tabChange', fn)` と同じ） |
+| `getContainer(id)` | **自分が足した**タブの画面（DOM）。他のMODのタブは `null` |
+
+`register` の項目: `id`（必須）・`title`（30文字まで。省略は `id`）・`icon`（Tabler Icons の名前。`ti-star` など。省略は `ti-puzzle`）・`tooltip`・`after`（このタブの後ろに並べる。組み込みか独自のタブの `id`。省略は一番後ろ）・`render` / `onShow` / `onHide`。
+
+- 独自のタブを開いている間は、デザイン画面のショートカット（削除・ツール切り替えなど）は効きません（コーディングやキャンバスと同じ）。
+- `render` / `onShow` / `onHide` の例外は本体に波及せず、MODのエラーとして数えられます。
+- MODが停止したとき、または `tabs` の権限が外されたときは、そのMODのタブは消えます。
+- サンドボックスMODでは使えません。
+- サンプル: `mod-samples/tab_notes`（メモタブ。`api.data` に保存し、元に戻す／やり直すにも追従します）。
 
 ---
 

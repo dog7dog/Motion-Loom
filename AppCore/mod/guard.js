@@ -22,7 +22,7 @@
 // ══════════════════════════════════════════════════════════════
 (function () {
   const real = window.AnimationApp;
-  const API_VERSION = '1.3.0';
+  const API_VERSION = '1.4.0';
   real.apiVersion = API_VERSION;
 
   // ── バージョン範囲 ───────────────────────────────────────
@@ -59,7 +59,8 @@
     'data': '自分のデータを作品に保存する',
     'data.others': '他のMODのデータを読み書きする',
     'events': '本体の出来事（保存・図形の変更など）を受け取る',
-    'network': '外部ライブラリ（ネットワーク上のスクリプト）を読み込む'
+    'network': '外部ライブラリ（ネットワーク上のスクリプト）を読み込む',
+    'tabs': '画面上部に独自のタブを足す・タブを切り替える'
   };
   const TOP_PERM = {
     registerUI: 'ui', registerFileMenuItem: 'ui', registerTool: 'ui', registerBrush: 'ui', getUIArea: 'ui',
@@ -72,7 +73,7 @@
   };
   const FREE_TOP = new Set(['registerMod', 'redraw', 'toast', 'setStatus', 'getBounds', 'getCenter', 'getAsset', 'getModInfo', 'getModLogs', 'listMods']);
   const SCENE_READ = new Set(['find', 'get', 'getGroupMembers', 'getSelection']);
-  const NESTED_PERM = { physics: () => 'physics', data: () => 'data', blocks: () => 'blocks', settings: () => null, dialog: () => 'ui', scene: p => (SCENE_READ.has(p) ? 'shapes.read' : 'shapes.write'), libraries: p => (['has', 'list'].includes(p) ? null : 'network') };
+  const NESTED_PERM = { physics: () => 'physics', data: () => 'data', blocks: () => 'blocks', settings: () => null, dialog: () => 'ui', tabs: p => (['getActive', 'list'].includes(p) ? null : p === 'onChange' ? 'events' : 'tabs'), scene: p => (SCENE_READ.has(p) ? 'shapes.read' : 'shapes.write'), libraries: p => (['has', 'list'].includes(p) ? null : 'network') };
   const NS_CHECKED = { registerTool: o => o && o.id, registerBrush: o => o && o.id, registerUI: o => o && o.id, registerFileMenuItem: o => o && o.id };
 
   // ── MODごとの記録 ────────────────────────────────────────
@@ -218,7 +219,7 @@
     return { debug: f('debug'), info: f('info'), warn: f('warn'), error: f('error') };
   }
   function nestedScoped(modId, name, obj) {
-    const bound = (name === 'blocks' || name === 'settings') && obj._bind ? obj._bind(modId) : null;
+    const bound = (name === 'blocks' || name === 'settings' || name === 'tabs') && obj._bind ? obj._bind(modId) : null;
     const extra = {};
     return new Proxy(obj, {
       ...writeTraps(modId, name + '.', extra),
@@ -228,6 +229,18 @@
         if (typeof prop === 'symbol' || typeof v !== 'function') return v;
         if (name === 'blocks' && bound && bound[prop]) {
           return (...a) => { need(modId, 'blocks', 'blocks.' + prop); if (['registerCategory', 'register'].includes(prop)) needNs(modId, a[0], 'blocks.' + prop); return bound[prop](...a.map((x, i) => (i === 1 && x && typeof x === 'object' ? guardSpec(modId, x) : x))); };
+        }
+        if (name === 'tabs' && bound && bound[prop]) {
+          return (...a) => {
+            need(modId, NESTED_PERM.tabs(prop), 'tabs.' + prop);
+            if (rec(modId).suspended) return undefined;
+            if (prop === 'register') { needNs(modId, a[0] && a[0].id, 'tabs.register'); if (a[0] && typeof a[0] === 'object') a[0] = guardSpec(modId, { ...a[0] }); }
+            if (prop === 'onChange' && typeof a[0] === 'function') a[0] = guard(modId, a[0], 'tabs.onChange');
+            const out = bound[prop](...a);
+            if (prop === 'register' && out === true) { const tid = a[0].id; pushCleanup(modId, () => bound.unregister(tid), ['tabs']); }
+            if (prop === 'onChange' && typeof out === 'function') pushCleanup(modId, out, ['events']);
+            return out;
+          };
         }
         if (name === 'settings' && bound && bound[prop]) {
           return (...a) => {

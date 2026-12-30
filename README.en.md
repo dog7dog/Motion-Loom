@@ -433,6 +433,7 @@ No sample MODs are bundled. See the MOD SDK below for how to make one.
 - **Signing, checksums, and update checks** — ECDSA (P-256) + SHA-256 signatures (`tools/mod-sign.mjs`), SHA-256 shown at install time, and update checks through `updateUrl`
 - **Loop guard for MOD blocks** — A `while` / `for` produced by a MOD block that runs for 3 seconds or more is stopped, in the preview and in exported HTML too
 - **Sandbox MODs** — Write `isolation: "sandbox"` in `mod.json` to run the MOD isolated from the screen, storage, and networking
+- **tabs.\*** — MODs can add their own tabs to the top of the screen (`api.tabs.register` / `open` / `onChange`, `tabs` permission)
 - libraries.load() / libraries.declare() / libraries.get() / libraries.has() / libraries.list() (register and use external libraries)
 
 ---
@@ -480,6 +481,7 @@ node mod-perm-revoke.mjs chromium       # revoking permissions later
 node mod-loop-guard.mjs chromium        # loop protection for MOD blocks
 node mod-signing.mjs chromium           # checksum, signatures and update check
 node mod-sandbox.mjs chromium           # sandbox MODs (isolation, blocked network, hang stop)
+node mod-tabs.mjs chromium              # MOD: custom tabs (api.tabs)
 node mod-hardening.mjs chromium         # MOD: overwrite protection, async errors, slow calls, log rate, read-only copies
 node phys-lab.mjs chromium             # physics stability (tunneling, stacking, many bodies, leaks, etc.)
 node phys-perf.mjs <app location> out.json chromium   # physics performance measurement (chrome can also be given as the engine)

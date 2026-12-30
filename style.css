@@ -2776,6 +2776,25 @@ body {
   overflow: clip;
 }
 
+/* ══ MODが足した独自のタブ（AnimationApp.tabs）══════════════════ */
+#view-tabs { overflow-x: auto; scrollbar-width: none; }
+#view-tabs::-webkit-scrollbar { display: none; }
+.view-tab { white-space: nowrap; }
+.mod-tab-panel {
+  position: fixed;
+  top: 34px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--bg1);
+  border-top: 1px solid var(--border);
+  z-index: 300;
+  display: none;
+  flex-direction: column;
+}
+.mod-tab-panel.active { display: flex; }
+.mod-tab-body { flex: 1; min-height: 0; overflow: auto; position: relative; }
+
 /* ══ コーディング（Blockly）パネル ═════════════════════════════ */
 #coding-panel {
   position: fixed;

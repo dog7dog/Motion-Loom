@@ -82,7 +82,7 @@ await test('サンドボックスMOD: 画面・保存領域・通信・eval に�
   assert.equal(r.document, 'undefined'); assert.equal(r.localStorage, 'undefined'); assert.equal(r.windowDoc, 'undefined'); assert.equal(r.parent, 'undefined');
   assert.equal(r.fetch, 'blocked'); assert.equal(r.imp, 'blocked'); assert.equal(r.ws, 'blocked'); assert.equal(r.xhr, 'blocked'); assert.equal(r.eval, 'blocked'); assert.equal(r.fn, 'blocked');
   assert.equal(leaks, 0, '外への通信が出た');
-  assert.equal(r.modId, 'sb_mod'); assert.equal(r.version, '1.3.0');
+  assert.equal(r.modId, 'sb_mod'); assert.equal(r.version, '1.4.0');
   const fr = await P(() => { const f = document.querySelector('iframe[data-mod-sandbox="sb_mod"]'); return { sandbox: f.getAttribute('sandbox'), reach: (() => { try { return typeof f.contentWindow.document; } catch (e) { return 'denied'; } })() }; });
   assert.equal(fr.sandbox, 'allow-scripts'); assert.equal(fr.reach, 'denied', '親から隔離iframeの中が見えてはいけない');
 });

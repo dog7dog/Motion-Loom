@@ -59,6 +59,7 @@
         <a class="sub" href="#api-data">data（MODデータ）</a>
         <a class="sub" href="#api-settings">settings（MODの設定）</a>
         <a class="sub" href="#api-dialog">dialog（ダイアログ）</a>
+        <a class="sub" href="#api-tabs">tabs（独自のタブ）</a>
         <a class="sub" href="#api-scene">scene（一括操作）</a>
         <a class="sub" href="#api-physics">physics（物理演算）</a>
         <a class="sub" href="#api-libraries">libraries</a>
@@ -224,6 +225,7 @@
           <a href="#api-data">data</a>
           <a href="#api-settings">settings</a>
           <a href="#api-dialog">dialog</a>
+          <a href="#api-tabs">tabs</a>
           <a href="#api-scene">scene</a>
           <a href="#api-physics">physics</a>
           <a href="#api-libraries">libraries</a>
@@ -616,7 +618,7 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["アプリの準�
         <table class="api-table">
           <thead><tr><th>項目</th><th>説明</th></tr></thead>
           <tbody>
-            <tr><td><code>apiVersion</code></td><td>必要な MOD API のバージョン範囲（<code>api.apiVersion</code>、いまは <code>1.3.0</code>）。満たさないMODは入れられず、起動時は理由つきで止まる。範囲は <code>*</code> <code>1.2</code> <code>^1.0</code> <code>~1.2</code> <code>&gt;=1.0 &lt;2</code> など</td></tr>
+            <tr><td><code>apiVersion</code></td><td>必要な MOD API のバージョン範囲（<code>api.apiVersion</code>、いまは <code>1.4.0</code>）。満たさないMODは入れられず、起動時は理由つきで止まる。範囲は <code>*</code> <code>1.2</code> <code>^1.0</code> <code>~1.2</code> <code>&gt;=1.0 &lt;2</code> など</td></tr>
             <tr><td><code>permissions</code></td><td>使う操作の宣言。<strong>書いたMODだけ</strong>、宣言のない操作が止まり（<code>ModPermissionError</code>）、idの名前空間も確認される。書かないMODは従来どおり全機能（確認はしない）</td></tr>
             <tr><td><code>isolation</code></td><td><code>"sandbox"</code> を書くと、本体から隔離された場所で動く（<code>permissions</code> が必須。<code>network</code> は使えない）。詳しくは「<a href="#api-sandbox">サンドボックスMOD</a>」</td></tr>
             <tr><td><code>updateUrl</code></td><td>更新の確認先（https）。MOD一覧の「更新を確認」で、利用者が押したときだけ問い合わせる。詳しくは「<a href="#api-distribution">配布</a>」</td></tr>
@@ -636,6 +638,7 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["アプリの準�
             <tr><td><code>data.others</code></td><td>他のMODのデータを読み書きする</td></tr>
             <tr><td><code>events</code></td><td><code>on</code> / <code>off</code> / <code>once</code> / <code>physics.on</code></td></tr>
             <tr><td><code>network</code></td><td><code>libraries.load</code> / <code>declare</code> / <code>get</code></td></tr>
+            <tr><td><code>tabs</code></td><td><code>tabs.register</code> / <code>unregister</code> / <code>open</code>（<code>tabs.getActive</code> / <code>list</code> は権限なし、<code>tabs.onChange</code> は <code>events</code>）</td></tr>
           </tbody>
         </table>
         <p><code>registerMod</code> / <code>toast</code> / <code>setStatus</code> / <code>redraw</code> / <code>getBounds</code> / <code>getCenter</code> / <code>getAsset</code> / <code>log</code> / <code>getModInfo</code> / <code>settings.*</code> は権限なしで使えます。</p>
@@ -752,6 +755,7 @@ api.eventTypes;                         // 使えるイベント名の一覧</co
             <tr><td><code>previewStart</code> / <code>previewStop</code></td><td>キャンバスタブ（プレビュー）に入った／出た</td><td>—</td></tr>
             <tr><td><code>exportStart</code> / <code>exportEnd</code></td><td>HTML書き出しの開始／終了</td><td><code>format</code>, <code>exportEnd</code> は <code>ok</code>（成功なら <code>name</code>、失敗なら <code>error</code>）</td></tr>
             <tr><td><code>modEnable</code> / <code>modDisable</code></td><td>MODの有効化・無効化・アンインストール</td><td><code>id</code>, <code>reason</code>（<code>toggle</code> / <code>uninstall</code>）</td></tr>
+            <tr><td><code>tabChange</code></td><td>タブが切り替わった（組み込みのタブも含む。同じタブを開き直したときは届かない）</td><td><code>id</code>（開いたタブ）, <code>previous</code>（離れたタブ）</td></tr>
             <tr><td><code>dataChange</code></td><td><code>api.data</code> の中身が変わった（<code>set</code> / <code>setAll</code> / <code>remove</code> / <code>clear</code>、元に戻す／やり直す）</td><td><code>modId</code>, <code>key</code>（まとめて変えたときは <code>null</code>）, <code>source</code>（<code>set</code> / <code>setAll</code> / <code>remove</code> / <code>clear</code> / <code>undo</code>）</td></tr>
           </tbody>
         </table>
@@ -844,6 +848,40 @@ const speed = api.settings.get('speed');</code></pre>
   { key: 'col', type: 'color', label: '色', default: '#ffcc00' }
 ] });
 if (r) makeStars(r.n, r.col);</code></pre>
+      </section>
+
+      <section id="api-tabs">
+        <h3>tabs — 独自のタブ</h3>
+        <p>画面上部のタブ（デザイン / コーディング / テキストエディタ / キャンバス）に、MODが独自のタブを足せます。タブを開くと、画面いっぱいの専用の場所（コンテナ）が出るので、そこに好きな画面を作れます。権限は <code>tabs</code>（<code>getActive</code> / <code>list</code> は不要、<code>onChange</code> は <code>events</code>）。権限を宣言したMODは、タブの <code>id</code> を MOD名で始めます（<code>my_mod_notes</code> など）。</p>
+<pre><code>const api = window.AnimationApp;
+api.tabs.register({
+  id: 'my_mod_notes', title: 'メモ', icon: 'ti-notebook', tooltip: 'この作品のメモ',
+  render(container) { container.innerHTML = '&lt;textarea id="t"&gt;&lt;/textarea&gt;'; },        // 初めて開くときに1回
+  onShow(container, info) { /* 開くたびに。info = { id, previous } */ },
+  onHide(container) { /* 別のタブへ移るたびに */ }
+});
+api.tabs.open('my_mod_notes');
+api.tabs.onChange(e =&gt; console.log(e.previous, '→', e.id));</code></pre>
+        <table class="api-table">
+          <thead><tr><th>メソッド</th><th>内容</th></tr></thead>
+          <tbody>
+            <tr><td><code>register(spec)</code></td><td>タブを足す。足せたら <code>true</code>、同じ <code>id</code> がすでにあれば <code>false</code>。<code>id</code> が不正（英字から始まる半角の英数字・<code>_</code>・<code>-</code>、64文字以内。組み込みの <code>design</code> <code>coding</code> <code>editor</code> <code>canvas</code> は不可）なら <code>TypeError</code></td></tr>
+            <tr><td><code>unregister(id)</code></td><td><strong>自分が足した</strong>タブを消す。開いていれば、デザインに戻る。消せたら <code>true</code></td></tr>
+            <tr><td><code>open(id)</code></td><td>タブを開く（組み込みのタブも可）。存在しない <code>id</code> は <code>false</code></td></tr>
+            <tr><td><code>getActive()</code></td><td>いま開いているタブの <code>id</code>（組み込みは <code>design</code> / <code>coding</code> / <code>editor</code> / <code>canvas</code>）</td></tr>
+            <tr><td><code>list()</code></td><td>組み込みと独自のタブの一覧 <code>[{ id, title, icon, builtin, owner, active }]</code></td></tr>
+            <tr><td><code>onChange(fn)</code></td><td>タブが切り替わったとき <code>fn({ id, previous })</code>。解除する関数を返す（<code>api.on('tabChange', fn)</code> と同じ）</td></tr>
+            <tr><td><code>getContainer(id)</code></td><td><strong>自分が足した</strong>タブの画面（DOM）。他のMODのタブは <code>null</code></td></tr>
+          </tbody>
+        </table>
+        <p><code>register</code> の項目: <code>id</code>（必須）・<code>title</code>（30文字まで。省略は <code>id</code>）・<code>icon</code>（Tabler Icons の名前。<code>ti-star</code> など。省略は <code>ti-puzzle</code>）・<code>tooltip</code>・<code>after</code>（このタブの後ろに並べる。組み込みか独自のタブの <code>id</code>。省略は一番後ろ）・<code>render</code> / <code>onShow</code> / <code>onHide</code>。</p>
+        <ul>
+          <li>独自のタブを開いている間は、デザイン画面のショートカット（削除・ツール切り替えなど）は効きません（コーディングやキャンバスと同じ）。</li>
+          <li><code>render</code> / <code>onShow</code> / <code>onHide</code> の例外は本体に波及せず、MODのエラーとして数えられます。</li>
+          <li>MODが停止したとき、または <code>tabs</code> の権限が外されたときは、そのMODのタブは消えます。</li>
+          <li>サンドボックスMODでは使えません。</li>
+          <li>サンプル: <code>mod-samples/tab_notes</code>（メモタブ。<code>api.data</code> に保存し、元に戻す／やり直すにも追従します）。</li>
+        </ul>
       </section>
 
       <section id="api-scene">

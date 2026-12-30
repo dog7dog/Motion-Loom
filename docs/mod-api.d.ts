@@ -13,7 +13,7 @@
 /** mod.json の `permissions` に書ける権限 */
 type ModPermission =
   | "ui" | "shapes.read" | "shapes.write" | "blocks" | "physics"
-  | "data" | "data.others" | "events" | "network";
+  | "data" | "data.others" | "events" | "network" | "tabs";
 
 /** mod.json（MOD の宣言ファイル） */
 interface ModManifest {
@@ -297,6 +297,8 @@ interface ModEventMap {
   modEnable: { type: "modEnable"; id: string; reason: "toggle" | "uninstall" };
   modDisable: { type: "modDisable"; id: string; reason: "toggle" | "uninstall" };
   /** `api.data` の中身が変わった（`key` はまとめて変えたとき null。`source: "undo"` は元に戻す／やり直す） */
+  /** タブが切り替わった（組み込みのタブも含む。`id` は開いたタブ、`previous` は離れたタブ） */
+  tabChange: { type: "tabChange"; id: string; previous: string };
   dataChange: { type: "dataChange"; modId: string; key: string | null; source: "set" | "setAll" | "remove" | "clear" | "undo" };
 }
 type ModEventType = keyof ModEventMap;
@@ -592,6 +594,51 @@ interface ModLogApi {
 
 interface ModLogEntry { t: number; level: "info" | "warn" | "error" | "debug" | (string & {}); msg: string }
 
+/** 独自のタブの定義（`tabs.register`）。id は MOD名で始める（権限を宣言したMODのみ） */
+interface ModTabSpec {
+  /** 英字から始まる半角の英数字・`_`・`-`、64文字以内。組み込みの "design" "coding" "editor" "canvas" は使えない */
+  id: string;
+  title?: string;
+  /** Tabler Icons の名前（例: "ti-star"）。省略は "ti-puzzle" */
+  icon?: string;
+  tooltip?: string;
+  /** このタブの後ろに並べる（組み込み・独自のタブの id）。省略は一番後ろ */
+  after?: string;
+  /** 初めて開くときに1回。container に画面を作る */
+  render?(container: HTMLElement): void;
+  /** 開くたびに */
+  onShow?(container: HTMLElement, info: { id: string; previous: string }): void;
+  /** 別のタブへ移るたびに */
+  onHide?(container: HTMLElement): void;
+}
+
+interface ModTabInfo {
+  id: string;
+  title: string;
+  icon: string;
+  /** 組み込みのタブ（"design" "coding" "editor" "canvas"）か */
+  builtin: boolean;
+  /** 足したMODの id（組み込みは ""） */
+  owner: string;
+  active: boolean;
+}
+
+/** タブ。権限: tabs（`getActive` / `list` は不要、`onChange` は events） */
+interface ModTabsApi {
+  /** 新しいタブを足す。同じ id がすでにあれば false */
+  register(spec: ModTabSpec): boolean;
+  /** 自分が足したタブを消す（開いていればデザインに戻る） */
+  unregister(id: string): boolean;
+  /** タブを開く（組み込みのタブも可）。存在しない id は false */
+  open(id: string): boolean;
+  getActive(): string;
+  list(): ModTabInfo[];
+  /** タブが切り替わったとき。解除する関数を返す */
+  onChange(fn: (e: { id: string; previous: string }) => void): () => void;
+  /** 自分が足したタブの画面（DOM）。他のMODのタブは null */
+  getContainer(id: string): HTMLElement | null;
+}
+
 interface ModDataOptions {
   /** false なら Undo の履歴に積まない（MODの内部状態など） */
   undo?: boolean;
@@ -619,7 +666,7 @@ interface ModSceneSnapshot { width: number; height: number; bg: string; fps: num
 interface AnimationAppApi {
   /** 本体のバージョン文字列 */
   readonly version: string;
-  /** MOD API のバージョン（例 "1.3.0"）。mod.json の apiVersion と照合される */
+  /** MOD API のバージョン（例 "1.4.0"）。mod.json の apiVersion と照合される */
   readonly apiVersion: string;
   /** そのMODの id（MOD 向けの窓口でのみ） */
   readonly modId: string;
@@ -714,6 +761,8 @@ interface AnimationAppApi {
   readonly settings: ModSettingsApi;
   /** アプリのデザインのダイアログ @permission ui */
   readonly dialog: ModDialogApi;
+  /** 画面上部の独自のタブ @permission tabs */
+  readonly tabs: ModTabsApi;
   /** 外部ライブラリの読み込み @permission network */
   readonly libraries: ModLibrariesApi;
 

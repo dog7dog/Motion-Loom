@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ## [Unreleased]
 
 ### Added
+- Added custom tabs `api.tabs` to the MOD API (`register` / `unregister` / `open` / `getActive` / `list` / `onChange` / `getContainer`), the `tabChange` event and the `tabs` permission. Sample: `mod-samples/tab_notes`.
 - MOD API hardening and additions:
   - **Sandbox MODs** (`"isolation": "sandbox"` in `mod.json`): run isolated from the app's screen, storage and network (a Worker inside an iframe). Network access is blocked by CSP and an endless loop is stopped after 5 seconds. API calls go through an allow-list and the permission check.
   - **Permissions can be revoked later**: switch permissions off one by one from "Permissions" in the MOD list (legacy MODs without declared permissions can be restricted too).

@@ -21,11 +21,14 @@ function initViewTabs() {
   // デザイン / コーディング / キャンバス の3画面。
   // レイヤーとJSエディタは、タブではなくボタンで開くオーバーレイにしている。
   function showView(view) {
+    const prevView = document.body.dataset.view || 'design';
+    // MODが足した独自のタブ（AnimationApp.tabs）
+    const customId = window.mlcModTabs && window.mlcModTabs.has(view) ? view : null;
     const isCoding = view === 'coding';
     const isCanvas = view === 'canvas';
     const isEditor = view === 'editor';
-    const isDesign = !isCoding && !isCanvas && !isEditor;
-    document.body.dataset.view = isCoding ? 'coding' : isCanvas ? 'canvas' : isEditor ? 'editor' : 'design';
+    const isDesign = !isCoding && !isCanvas && !isEditor && !customId;
+    document.body.dataset.view = customId ? customId : isCoding ? 'coding' : isCanvas ? 'canvas' : isEditor ? 'editor' : 'design';
 
     tabDesign?.classList.toggle('active', isDesign);
     tabCoding?.classList.toggle('active', isCoding);
@@ -75,12 +78,17 @@ function initViewTabs() {
     } else if (isCoding) {
       // 初回表示時にBlocklyを読み込む（表示サイズが決まってから注入する）
       setTimeout(() => { if (typeof initCodingTab === 'function') initCodingTab(); }, 30);
-    } else {
+    } else if (!customId) {
       setTimeout(() => {
         resizeCanvas();
         if (typeof drawRulers === 'function') drawRulers();
       }, 30);
     }
+
+    // 独自のタブの表示・非表示と、タブの切り替えの通知
+    if (window.mlcModTabs) window.mlcModTabs.apply(customId, prevView);
+    const nowView = document.body.dataset.view;
+    if (nowView !== prevView && typeof mlcModEmit === 'function') mlcModEmit('tabChange', { id: nowView, previous: prevView });
   }
 
   tabDesign?.addEventListener('click', () => showView('design'));

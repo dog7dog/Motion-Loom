@@ -434,6 +434,7 @@ api.eventTypes;                         // list of available event names
 | `previewStart` / `previewStop` | Entered / left the Canvas tab (preview) | — |
 | `exportStart` / `exportEnd` | HTML export started / finished | `format`; `exportEnd` also has `ok` (`name` on success, `error` on failure) |
 | `modEnable` / `modDisable` | A MOD was enabled, disabled, or uninstalled | `id`, `reason` (`toggle` / `uninstall`) |
+| `tabChange` | The tab was switched (built-in tabs included; not delivered when the same tab is reopened) | `id` (the tab opened), `previous` (the tab left) |
 | `dataChange` | The contents of `api.data` changed (`set` / `setAll` / `remove` / `clear`, undo / redo) | `modId`, `key` (`null` when several keys changed at once), `source` (`set` / `setAll` / `remove` / `clear` / `undo`) |
 
 - Shape and selection events are detected by diffing against the previous state after each redraw (checked once per frame).
@@ -589,7 +590,7 @@ You can write the following fields in `mod.json` (all optional; existing MODs th
 
 | Field | Description |
 |---|---|
-| `apiVersion` | The range of MOD API versions required (`api.apiVersion`, currently `1.3.0`). A MOD that does not satisfy it cannot be installed, and at startup it is stopped with a reason. Ranges can be `*`, `1.2`, `^1.0`, `~1.2`, `>=1.0 <2`, etc. |
+| `apiVersion` | The range of MOD API versions required (`api.apiVersion`, currently `1.4.0`). A MOD that does not satisfy it cannot be installed, and at startup it is stopped with a reason. Ranges can be `*`, `1.2`, `^1.0`, `~1.2`, `>=1.0 <2`, etc. |
 | `permissions` | A declaration of the operations the MOD uses. **Only for MODs that write it**, operations that are not declared are stopped (`ModPermissionError`) and id namespaces are also checked. MODs that omit it keep full access as before (no checks) |
 | `isolation` | Write `"sandbox"` to run the MOD in a place isolated from the app (`permissions` is required; `network` cannot be used). See "Sandbox MODs" |
 | `updateUrl` | Where to check for updates (https). It is queried only when the user presses "Check for updates" in the MOD list. See "Distribution" |
@@ -608,6 +609,7 @@ You can write the following fields in `mod.json` (all optional; existing MODs th
 | `data.others` | Read and write other MODs' data |
 | `events` | `on` / `off` / `once` / `physics.on` |
 | `network` | `libraries.load` / `declare` / `get` |
+| `tabs` | `tabs.register` / `unregister` / `open` (`tabs.getActive` / `list` need no permission; `tabs.onChange` needs `events`) |
 
 `registerMod` / `toast` / `setStatus` / `redraw` / `getBounds` / `getCenter` / `getAsset` / `log` / `getModInfo` / `settings.*` can be used without any permission.
 
@@ -791,6 +793,43 @@ AnimationApp.registerFileMenuItem({ id: id + '_reset', label: 'Reset count', ico
 > **How safe is it**: It is isolated from the screen, storage, networking, and the app's variables, but this is a protection built on browser mechanisms, not "absolutely safe".
 > For example, browsers have communication channels that a CSP cannot block, such as WebRTC. The basic rule is not to install MODs you do not trust.
 > Only a "sandbox MOD" is isolated; a legacy MOD without `isolation` runs in the same place as the app, as before.
+
+---
+
+## tabs — Custom tabs
+
+A MOD can add its own tabs to the tabs at the top of the screen (Design / Coding / Text Editor / Canvas). When the tab is opened, a full-screen dedicated area (a container) appears, and you can build any screen you like in it.
+The permission is `tabs` (`getActive` / `list` need none; `onChange` needs `events`). A MOD that declares permissions must start the tab `id` with the MOD name (such as `my_mod_notes`).
+
+```js
+const api = window.AnimationApp;
+api.tabs.register({
+  id: 'my_mod_notes', title: 'Notes', icon: 'ti-notebook', tooltip: 'Notes for this project',
+  render(container) { container.innerHTML = '<textarea id="t"></textarea>'; },        // once, the first time it is opened
+  onShow(container, info) { /* every time it is opened. info = { id, previous } */ },
+  onHide(container) { /* every time you move to another tab */ }
+});
+api.tabs.open('my_mod_notes');
+api.tabs.onChange(e => console.log(e.previous, '→', e.id));
+```
+
+| Method | Description |
+|---|---|
+| `register(spec)` | Adds a tab. Returns `true` if added, `false` if the same `id` already exists. Throws `TypeError` if the `id` is invalid (starts with a letter; ASCII letters, digits, `_`, `-`; up to 64 characters; the built-in `design` `coding` `editor` `canvas` are not allowed) |
+| `unregister(id)` | Removes **a tab you added**. If it is open, returns to Design. Returns `true` if removed |
+| `open(id)` | Opens a tab (built-in tabs too). Returns `false` for a nonexistent `id` |
+| `getActive()` | The `id` of the tab currently open (built-in ones are `design` / `coding` / `editor` / `canvas`) |
+| `list()` | A list of built-in and custom tabs `[{ id, title, icon, builtin, owner, active }]` |
+| `onChange(fn)` | When the tab is switched, `fn({ id, previous })`. Returns a function that unsubscribes (same as `api.on('tabChange', fn)`) |
+| `getContainer(id)` | The screen (DOM) of **a tab you added**. `null` for other MODs' tabs |
+
+Fields of `register`: `id` (required), `title` (up to 30 characters; defaults to `id`), `icon` (a Tabler Icons name such as `ti-star`; defaults to `ti-puzzle`), `tooltip`, `after` (place it after this tab; the `id` of a built-in or custom tab; defaults to the very end), `render` / `onShow` / `onHide`.
+
+- While a custom tab is open, the Design screen's shortcuts (delete, switching tools, etc.) do not work (same as Coding and Canvas).
+- Exceptions in `render` / `onShow` / `onHide` do not spread to the app and are counted as MOD errors.
+- When the MOD stops, or the `tabs` permission is revoked, that MOD's tabs disappear.
+- Not available to sandbox MODs.
+- Sample: `mod-samples/tab_notes` (a notes tab. It saves to `api.data` and follows Undo / Redo too).
 
 ---
 

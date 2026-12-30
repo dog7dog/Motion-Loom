@@ -7,6 +7,7 @@
 ## [未リリース]
 
 ### 追加
+- MOD API に 独自のタブ `api.tabs`（`register` / `unregister` / `open` / `getActive` / `list` / `onChange` / `getContainer`）と、`tabChange` イベント、権限 `tabs` を追加。サンプル `mod-samples/tab_notes`。
 - MOD API を堅牢化・拡充:
   - **サンドボックスMOD**（`mod.json` に `"isolation": "sandbox"`）: 本体の画面・保存領域・通信から隔離された場所（iframe の中の Worker）で動く。通信はCSPで止まり、無限ループは5秒で止める。APIの呼び出しは許可リストと権限の確認を通る。
   - **権限をあとから外せる**: MOD一覧の「権限」から、権限ごとにオフにできる（権限を宣言していない従来のMODも、権限を絞れる）。

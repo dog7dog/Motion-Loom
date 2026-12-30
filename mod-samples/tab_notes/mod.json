@@ -1,0 +1,9 @@
+{
+  "id": "tab_notes",
+  "name": "メモタブ",
+  "version": "1.0.0",
+  "description": "画面上部に「メモ」タブを足し、作品ごとのメモを書いて保存するサンプル（api.tabs と api.data）。",
+  "apiVersion": ">=1.4",
+  "permissions": ["tabs", "data", "events"],
+  "scripts": ["main.js"]
+}
