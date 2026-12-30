@@ -54,6 +54,8 @@
         <a class="sub" href="#api-guard">権限・名前空間・ログ・依存</a>
         <a class="sub" href="#api-events">on / off / once（イベント）</a>
         <a class="sub" href="#api-data">data（MODデータ）</a>
+        <a class="sub" href="#api-settings">settings（MODの設定）</a>
+        <a class="sub" href="#api-dialog">dialog（ダイアログ）</a>
         <a class="sub" href="#api-scene">scene（一括操作）</a>
         <a class="sub" href="#api-physics">physics（物理演算）</a>
         <a class="sub" href="#api-libraries">libraries</a>
@@ -212,6 +214,8 @@
           <a href="#api-guard">権限・依存</a>
           <a href="#api-events">on / off / once</a>
           <a href="#api-data">data</a>
+          <a href="#api-settings">settings</a>
+          <a href="#api-dialog">dialog</a>
           <a href="#api-scene">scene</a>
           <a href="#api-physics">physics</a>
           <a href="#api-libraries">libraries</a>
@@ -603,7 +607,7 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["アプリの準�
         <table class="api-table">
           <thead><tr><th>項目</th><th>説明</th></tr></thead>
           <tbody>
-            <tr><td><code>apiVersion</code></td><td>必要な MOD API のバージョン範囲（<code>api.apiVersion</code>、いまは <code>1.2.0</code>）。満たさないMODは入れられず、起動時は理由つきで止まる。範囲は <code>*</code> <code>1.2</code> <code>^1.0</code> <code>~1.2</code> <code>&gt;=1.0 &lt;2</code> など</td></tr>
+            <tr><td><code>apiVersion</code></td><td>必要な MOD API のバージョン範囲（<code>api.apiVersion</code>、いまは <code>1.3.0</code>）。満たさないMODは入れられず、起動時は理由つきで止まる。範囲は <code>*</code> <code>1.2</code> <code>^1.0</code> <code>~1.2</code> <code>&gt;=1.0 &lt;2</code> など</td></tr>
             <tr><td><code>permissions</code></td><td>使う操作の宣言。<strong>書いたMODだけ</strong>、宣言のない操作が止まり（<code>ModPermissionError</code>）、idの名前空間も確認される。書かないMODは従来どおり全機能（確認はしない）</td></tr>
             <tr><td><code>dependencies</code></td><td>依存するMODのidとバージョン範囲（<code>{ "base_mod": "^1.0" }</code>、または <code>["base_mod"]</code>）。依存先が無い・合わないMODは入れられず、起動時は依存先を先に動かす。依存先をアンインストールするときは、依存するMODを知らせる</td></tr>
           </tbody>
@@ -612,7 +616,7 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["アプリの準�
         <table class="api-table">
           <thead><tr><th>権限</th><th>使える操作</th></tr></thead>
           <tbody>
-            <tr><td><code>ui</code></td><td><code>registerUI</code> / <code>registerFileMenuItem</code> / <code>registerTool</code> / <code>registerBrush</code> / <code>getUIArea</code></td></tr>
+            <tr><td><code>ui</code></td><td><code>registerUI</code> / <code>registerFileMenuItem</code> / <code>registerTool</code> / <code>registerBrush</code> / <code>getUIArea</code> / <code>dialog.*</code></td></tr>
             <tr><td><code>shapes.read</code></td><td><code>getSelected</code> / <code>getLayers</code> / <code>getObjectsBy*</code> / <code>isLayer*</code> / <code>getSceneSnapshot</code> / <code>scene.find・get・getSelection・getGroupMembers</code></td></tr>
             <tr><td><code>shapes.write</code></td><td><code>addShape</code> / <code>addObject</code> / <code>updateObject</code> / <code>removeObject</code> / <code>setSelectedPatch</code> / <code>createLayer</code> / <code>registerShapeType</code> / <code>registerThreeRenderer</code> / <code>scene</code> の変更系</td></tr>
             <tr><td><code>blocks</code></td><td><code>registerTriggerBlock</code> / <code>registerActionBlock</code> / <code>blocks.*</code></td></tr>
@@ -623,7 +627,7 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["アプリの準�
             <tr><td><code>network</code></td><td><code>libraries.load</code> / <code>declare</code> / <code>get</code></td></tr>
           </tbody>
         </table>
-        <p><code>registerMod</code> / <code>toast</code> / <code>setStatus</code> / <code>redraw</code> / <code>getBounds</code> / <code>getCenter</code> / <code>getAsset</code> / <code>log</code> / <code>getModInfo</code> は権限なしで使えます。</p>
+        <p><code>registerMod</code> / <code>toast</code> / <code>setStatus</code> / <code>redraw</code> / <code>getBounds</code> / <code>getCenter</code> / <code>getAsset</code> / <code>log</code> / <code>getModInfo</code> / <code>settings.*</code> は権限なしで使えます。</p>
         <h3>名前空間</h3>
         <p><code>permissions</code> を書いたMODのみ。<code>registerTool</code> / <code>registerBrush</code> / <code>registerUI</code> / <code>registerFileMenuItem</code> / <code>registerShapeType</code> / <code>registerTriggerBlock</code> / <code>registerActionBlock</code> / <code>blocks.register</code> / <code>blocks.registerCategory</code> の id は、MOD名で始めます（<code>my_mod_xxx</code> または <code>mod_my_mod_xxx</code>。<code>.</code> <code>:</code> <code>-</code> 区切りも可）。違うと <code>ModNamespaceError</code>。<code>data</code> は自分のMOD名以外を指すと（<code>data.others</code> が無ければ）止まります。</p>
         <h3>エラーの隔離と停止</h3>
@@ -636,7 +640,7 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["アプリの準�
         <h3>そのほかの上限</h3>
         <p>すべてのMODに効きます。<code>api.log</code> は1秒あたり100件まで（超えた分は省略され、ログに残る）。インストール時、mod.json の <code>id</code> は半角の英数字・<code>_</code> <code>-</code> <code>.</code> だけ（英数字から始め、64文字以内）、ZIPは30MBまで・ファイルは500個まで・展開後80MBまで、<code>..</code> を含むパスは取り込まれません。</p>
         <h3>MODの窓口</h3>
-        <p>MODの <code>main.js</code> を実行している<strong>間だけ</strong>、<code>window.AnimationApp</code> はそのMOD専用の窓口になります（<code>api.modId</code> と <code>api.log</code> が増える）。<code>main.js</code> の先頭で <code>const api = window.AnimationApp;</code> として持っておいてください（あとから非同期で <code>window.AnimationApp</code> を参照すると、窓口を通らない本物が返ります）。</p>
+        <p>MODの <code>main.js</code> を実行している<strong>間だけ</strong>、<code>window.AnimationApp</code> はそのMOD専用の窓口になります（<code>api.modId</code> と <code>api.log</code> が増える）。<code>main.js</code> の先頭で <code>const api = window.AnimationApp;</code> として持っておいてください。また、コードの中の <strong><code>AnimationApp</code> という名前そのもの</strong>もそのMODの窓口に固定されるので、<code>setTimeout</code> や <code>await</code> のあとで <code>AnimationApp.xxx</code> と書いても権限・ログ・エラー隔離が効きます（<code>const AnimationApp = window.AnimationApp;</code> と書いても動きます）。ただし <code>window.AnimationApp</code> と明示して、<code>main.js</code> の終了後に読むと、窓口を通らない本物が返ります。</p>
       </section>
 
       <section id="api-events">
@@ -693,6 +697,64 @@ api.data.registerMigration("my_mod", {
         </table>
         <p>MODが入っていない環境で開いても、データは捨てずに持ち続け、保存し直すとそのまま残ります。データを預けたMODは「必要なMOD」として扱われ、無い環境で開くと警告が出ます。<code>modData</code> を持たない古いファイルも、そのまま開けます。壊れた項目は無視されます。新規作成すると空になります。</p>
         <div class="note">MODデータは <strong>Undo/Redo の対象外</strong>です（図形とは別に保存されます）。<code>set</code> すると「未保存」になります。</div>
+      </section>
+
+      <section id="api-settings">
+        <h4 class="api-cat">UI</h4>
+        <h3>settings — MODの設定</h3>
+        <p>MODの設定項目を宣言すると、<strong>MOD一覧に「設定」ボタンが出て</strong>、本体のデザインで編集できます。値は利用者のブラウザ（localStorage）にMODごとに保存され、<strong>作品ファイルには入りません</strong>（作品ごとのデータは <code>api.data</code>）。権限は要りません。</p>
+<pre><code>const api = window.AnimationApp;
+api.registerMod({ id: 'my_mod' });
+api.settings.declare({ title: 'マイMOD', fields: [
+  { key: 'speed', type: 'number', label: '速さ', default: 5, min: 1, max: 10, step: 1 },
+  { key: 'on',    type: 'boolean', label: '有効', default: true },
+  { key: 'mode',  type: 'select', label: '方式', options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] }
+] });
+api.settings.onChange(e =&gt; api.log.info(e.key, '→', e.value));
+const speed = api.settings.get('speed');</code></pre>
+        <table class="api-table">
+          <thead><tr><th>項目</th><th>内容</th></tr></thead>
+          <tbody>
+            <tr><td><code>type</code></td><td><code>boolean</code> / <code>number</code> / <code>range</code>（スライダー）/ <code>string</code> / <code>select</code>（<code>options</code> が必要）/ <code>color</code>（<code>#rrggbb</code>）。省略すると <code>default</code> の型から決まる</td></tr>
+            <tr><td><code>label</code> <code>description</code></td><td>画面に出す名前と補足</td></tr>
+            <tr><td><code>default</code></td><td>既定値（省略すると型ごとの既定: false / min または 0 / 先頭の選択肢 / <code>#ffffff</code> / 空文字）</td></tr>
+            <tr><td><code>min</code> <code>max</code> <code>step</code></td><td><code>number</code> と <code>range</code> の範囲と刻み。範囲外の値は<strong>丸められる</strong></td></tr>
+            <tr><td><code>maxLength</code></td><td><code>string</code> の最大文字数（既定 1000）</td></tr>
+          </tbody>
+        </table>
+        <table class="api-table">
+          <thead><tr><th>メソッド</th><th>内容</th></tr></thead>
+          <tbody>
+            <tr><td><code>declare(schema, {title})</code></td><td>設定項目を宣言する（配列、または <code>{ title, fields }</code>）。おかしい宣言は <code>TypeError</code></td></tr>
+            <tr><td><code>get(key)</code> / <code>getAll()</code></td><td>現在の値（保存された値、なければ既定値）</td></tr>
+            <tr><td><code>set(key, value)</code></td><td>値を変える。型と範囲に合わせて整えた値を返し、変わっていれば <code>onChange</code> が呼ばれる</td></tr>
+            <tr><td><code>reset(key?)</code></td><td>既定値に戻す（<code>key</code> を省くと全部）</td></tr>
+            <tr><td><code>onChange(fn)</code></td><td><code>fn({ key, value, oldValue, modId })</code>。解除する関数を返す。例外はMODのエラーとして数えられる</td></tr>
+            <tr><td><code>open()</code></td><td>設定ダイアログを開く。OKなら変更を保存して <code>{key: value}</code>、キャンセルは <code>null</code></td></tr>
+            <tr><td><code>has()</code> / <code>getSchema()</code></td><td>宣言済みか／宣言の写し</td></tr>
+          </tbody>
+        </table>
+        <div class="note"><code>api.settings</code> は窓口（MOD専用）を通すと <code>modId</code> が自動で入ります。窓口を通さない本物（<code>AnimationApp.settings</code>）は、<code>get(modId, key)</code> のように<strong>最初の引数が <code>modId</code></strong> です。MODをアンインストールしても設定は残ります。</div>
+      </section>
+
+      <section id="api-dialog">
+        <h3>dialog — ダイアログとフォーム</h3>
+        <p><code>window.alert</code> / <code>confirm</code> / <code>prompt</code> の代わりに、アプリのデザインで出します。すべて Promise を返し、Esc や背景のクリックはキャンセル扱いです。<strong>権限 <code>ui</code> が必要</strong>です。文字は<strong>HTMLとして解釈されません</strong>。</p>
+        <table class="api-table">
+          <thead><tr><th>メソッド</th><th>戻り値</th></tr></thead>
+          <tbody>
+            <tr><td><code>dialog.alert(message | { title, message })</code></td><td><code>void</code>（閉じたとき）</td></tr>
+            <tr><td><code>dialog.confirm({ title, message, okLabel, cancelLabel, danger })</code></td><td><code>true</code> / <code>false</code></td></tr>
+            <tr><td><code>dialog.prompt({ title, message, value, placeholder, okLabel })</code></td><td>入力した文字、キャンセルは <code>null</code></td></tr>
+            <tr><td><code>dialog.form({ title, message, fields, values, okLabel })</code></td><td><code>{ key: value }</code>、キャンセルは <code>null</code></td></tr>
+          </tbody>
+        </table>
+        <p><code>fields</code> は <code>settings.declare</code> と同じ書き方で、<code>values</code> で初期値を渡せます。</p>
+<pre><code>const r = await api.dialog.form({ title: '星を作る', fields: [
+  { key: 'n', type: 'number', label: '個数', default: 5, min: 1, max: 50 },
+  { key: 'col', type: 'color', label: '色', default: '#ffcc00' }
+] });
+if (r) makeStars(r.n, r.col);</code></pre>
       </section>
 
       <section id="api-scene">

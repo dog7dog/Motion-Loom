@@ -577,7 +577,7 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["アプリの準�
 
 | 項目 | 説明 |
 |---|---|
-| `apiVersion` | 必要な MOD API のバージョン範囲（`api.apiVersion`、いまは `1.2.0`）。満たさないMODは入れられず、起動時は理由つきで止まる。範囲は `*` `1.2` `^1.0` `~1.2` `>=1.0 <2` など |
+| `apiVersion` | 必要な MOD API のバージョン範囲（`api.apiVersion`、いまは `1.3.0`）。満たさないMODは入れられず、起動時は理由つきで止まる。範囲は `*` `1.2` `^1.0` `~1.2` `>=1.0 <2` など |
 | `permissions` | 使う操作の宣言。**書いたMODだけ**、宣言のない操作が止まり（`ModPermissionError`）、idの名前空間も確認される。書かないMODは従来どおり全機能（確認はしない） |
 | `dependencies` | 依存するMODのidとバージョン範囲（`{ "base_mod": "^1.0" }`、または `["base_mod"]`）。依存先が無い・合わないMODは入れられず、起動時は依存先を先に動かす。依存先をアンインストールするときは、依存するMODを知らせる |
 
@@ -585,7 +585,7 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["アプリの準�
 
 | 権限 | 使える操作 |
 |---|---|
-| `ui` | `registerUI` / `registerFileMenuItem` / `registerTool` / `registerBrush` / `getUIArea` |
+| `ui` | `registerUI` / `registerFileMenuItem` / `registerTool` / `registerBrush` / `getUIArea` / `dialog.*` |
 | `shapes.read` | `getSelected` / `getLayers` / `getObjectsBy*` / `isLayer*` / `getSceneSnapshot` / `scene.find・get・getSelection・getGroupMembers` |
 | `shapes.write` | `addShape` / `addObject` / `updateObject` / `removeObject` / `setSelectedPatch` / `createLayer` / `registerShapeType` / `registerThreeRenderer` / `scene` の変更系 |
 | `blocks` | `registerTriggerBlock` / `registerActionBlock` / `blocks.*` |
@@ -595,7 +595,7 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["アプリの準�
 | `events` | `on` / `off` / `once` / `physics.on` |
 | `network` | `libraries.load` / `declare` / `get` |
 
-`registerMod` / `toast` / `setStatus` / `redraw` / `getBounds` / `getCenter` / `getAsset` / `log` / `getModInfo` は権限なしで使えます。
+`registerMod` / `toast` / `setStatus` / `redraw` / `getBounds` / `getCenter` / `getAsset` / `log` / `getModInfo` / `settings.*` は権限なしで使えます。
 
 **名前空間**（`permissions` を書いたMODのみ）: `registerTool` / `registerBrush` / `registerUI` / `registerFileMenuItem` / `registerShapeType` / `registerTriggerBlock` / `registerActionBlock` /
 `blocks.register` / `blocks.registerCategory` の id は、MOD名で始めます（`my_mod_xxx` または `mod_my_mod_xxx`。`.` `:` `-` 区切りも可）。違うと `ModNamespaceError`。
@@ -616,7 +616,69 @@ MOD一覧の「ログ」ボタンで見られ、コピーできます。`api.get
 **そのほかの上限**（すべてのMODに効く）: `api.log` は1秒あたり100件まで（超えた分は省略され、そのことがログに残る）。インストール時、mod.json の `id` は半角の英数字・`_` `-` `.` だけ（英数字から始め、64文字以内）、ZIPは30MBまで・ファイルは500個まで・展開後80MBまで、`..` を含むパスは取り込まれません。
 
 **MODの窓口**: MODの `main.js` を実行している**間だけ**、`window.AnimationApp` はそのMOD専用の窓口になります（`api.modId` と `api.log` が増える）。
-`main.js` の先頭で `const api = window.AnimationApp;` として持っておいてください（あとから非同期で `window.AnimationApp` を参照すると、窓口を通らない本物が返ります）。
+`main.js` の先頭で `const api = window.AnimationApp;` として持っておいてください。また、コードの中の **`AnimationApp` という名前そのもの**もそのMODの窓口に固定されるので、`setTimeout` や `await` のあとで `AnimationApp.xxx` と書いても権限・ログ・エラー隔離が効きます（`const AnimationApp = window.AnimationApp;` と書いても動きます）。ただし `window.AnimationApp` と明示して、`main.js` の終了後に読むと、窓口を通らない本物が返ります。
+
+---
+
+## settings — MODの設定
+
+MODの設定項目を宣言すると、**MOD一覧に「設定」ボタンが出て**、本体のデザインで編集できます。値は利用者のブラウザ（localStorage）にMODごとに保存され、**作品ファイルには入りません**（作品ごとのデータは `api.data`）。権限は要りません。
+
+```js
+const api = window.AnimationApp;
+api.registerMod({ id: 'my_mod' });
+api.settings.declare({ title: 'マイMOD', fields: [
+  { key: 'speed', type: 'number', label: '速さ', default: 5, min: 1, max: 10, step: 1 },
+  { key: 'on',    type: 'boolean', label: '有効', default: true },
+  { key: 'mode',  type: 'select', label: '方式', options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] }
+] });
+api.settings.onChange(e => api.log.info(e.key, '→', e.value));   // 変更通知
+const speed = api.settings.get('speed');
+```
+
+| 項目 | 内容 |
+|---|---|
+| `type` | `boolean` / `number` / `range`（スライダー）/ `string` / `select`（`options` が必要）/ `color`（`#rrggbb`）。省略すると `default` の型から決まる |
+| `label` `description` | 画面に出す名前と補足 |
+| `default` | 既定値（省略すると型ごとの既定: false / min または 0 / 先頭の選択肢 / `#ffffff` / 空文字） |
+| `min` `max` `step` | `number` と `range` の範囲と刻み。範囲外の値は**丸められる** |
+| `maxLength` | `string` の最大文字数（既定 1000） |
+
+| メソッド | 内容 |
+|---|---|
+| `declare(schema, {title})` | 設定項目を宣言する（配列、または `{ title, fields }`）。おかしい宣言は `TypeError` |
+| `get(key)` / `getAll()` | 現在の値（保存された値、なければ既定値） |
+| `set(key, value)` | 値を変える。型と範囲に合わせて整えた値を返し、変わっていれば `onChange` が呼ばれる |
+| `reset(key?)` | 既定値に戻す（`key` を省くと全部） |
+| `onChange(fn)` | `fn({ key, value, oldValue, modId })`。解除する関数を返す。例外はMODのエラーとして数えられる |
+| `open()` | 設定ダイアログを開く。OKなら変更を保存して `{key: value}`、キャンセルは `null` |
+| `has()` / `getSchema()` | 宣言済みか／宣言の写し |
+
+`api.settings` は窓口（`api.modId` のMOD専用）を通すと `modId` が自動で入ります。窓口を通さない本物（`AnimationApp.settings`）は、`get(modId, key)` のように **最初の引数が `modId`** です。
+MODをアンインストールしても設定は残ります（入れ直すと続きから使えます）。
+
+---
+
+## dialog — ダイアログとフォーム
+
+`window.alert` / `confirm` / `prompt` の代わりに、アプリのデザインで出します。すべて Promise を返し、Esc や背景のクリックはキャンセル扱いです。**権限 `ui` が必要**です。文字は **HTMLとして解釈されません**。
+
+| メソッド | 戻り値 |
+|---|---|
+| `dialog.alert(message \| { title, message })` | `void`（閉じたとき） |
+| `dialog.confirm({ title, message, okLabel, cancelLabel, danger })` | `true` / `false` |
+| `dialog.prompt({ title, message, value, placeholder, okLabel })` | 入力した文字、キャンセルは `null` |
+| `dialog.form({ title, message, fields, values, okLabel })` | `{ key: value }`、キャンセルは `null` |
+
+`fields` は `settings.declare` と同じ書き方で、`values` で初期値を渡せます。
+
+```js
+const r = await api.dialog.form({ title: '星を作る', fields: [
+  { key: 'n', type: 'number', label: '個数', default: 5, min: 1, max: 50 },
+  { key: 'col', type: 'color', label: '色', default: '#ffcc00' }
+] });
+if (r) makeStars(r.n, r.col);
+```
 
 ---
 

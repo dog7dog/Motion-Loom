@@ -118,6 +118,10 @@ if a required MOD is missing.
 
 ---
 
+## Type definitions (editor completion)
+
+Put [mod-api.d.ts](../mod-api.d.ts) in your MOD's folder to get `AnimationApp.` completion and type checking in editors such as VS Code (even in plain JavaScript, by writing `// @ts-check` and `/// <reference path="mod-api.d.ts" />` at the top of the file).
+
 ## Detailed reference
 
 - [MOD_API_REFERENCE.md](./MOD_API_REFERENCE.md) — Specification of every API

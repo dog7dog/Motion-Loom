@@ -54,6 +54,8 @@
         <a class="sub" href="#api-guard">Permissions, namespaces, logs, dependencies</a>
         <a class="sub" href="#api-events">on / off / once (events)</a>
         <a class="sub" href="#api-data">data (MOD data)</a>
+        <a class="sub" href="#api-settings">settings (MOD settings)</a>
+        <a class="sub" href="#api-dialog">dialog</a>
         <a class="sub" href="#api-scene">scene (bulk operations)</a>
         <a class="sub" href="#api-physics">physics</a>
         <a class="sub" href="#api-libraries">libraries</a>
@@ -212,6 +214,8 @@
           <a href="#api-guard">Permissions / dependencies</a>
           <a href="#api-events">on / off / once</a>
           <a href="#api-data">data</a>
+          <a href="#api-settings">settings</a>
+          <a href="#api-dialog">dialog</a>
           <a href="#api-scene">scene</a>
           <a href="#api-physics">physics</a>
           <a href="#api-libraries">libraries</a>
@@ -603,7 +607,7 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["when the app is 
         <table class="api-table">
           <thead><tr><th>Item</th><th>Description</th></tr></thead>
           <tbody>
-            <tr><td><code>apiVersion</code></td><td>The range of MOD API versions required (<code>api.apiVersion</code>, currently <code>1.2.0</code>). A MOD that does not satisfy it cannot be installed, and at startup it is stopped with a reason. Ranges can be <code>*</code> <code>1.2</code> <code>^1.0</code> <code>~1.2</code> <code>&gt;=1.0 &lt;2</code>, and so on</td></tr>
+            <tr><td><code>apiVersion</code></td><td>The range of MOD API versions required (<code>api.apiVersion</code>, currently <code>1.3.0</code>). A MOD that does not satisfy it cannot be installed, and at startup it is stopped with a reason. Ranges can be <code>*</code> <code>1.2</code> <code>^1.0</code> <code>~1.2</code> <code>&gt;=1.0 &lt;2</code>, and so on</td></tr>
             <tr><td><code>permissions</code></td><td>Declaration of the operations used. <strong>Only for MODs that include it</strong>, undeclared operations are stopped (<code>ModPermissionError</code>) and id namespaces are also checked. MODs that omit it keep all features as before (no checks)</td></tr>
             <tr><td><code>dependencies</code></td><td>IDs and version ranges of the MODs it depends on (<code>{ "base_mod": "^1.0" }</code>, or <code>["base_mod"]</code>). A MOD whose dependency is missing or does not match cannot be installed, and at startup the dependency is run first. When uninstalling a dependency, the MODs that depend on it are shown</td></tr>
           </tbody>
@@ -612,7 +616,7 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["when the app is 
         <table class="api-table">
           <thead><tr><th>Permission</th><th>Operations allowed</th></tr></thead>
           <tbody>
-            <tr><td><code>ui</code></td><td><code>registerUI</code> / <code>registerFileMenuItem</code> / <code>registerTool</code> / <code>registerBrush</code> / <code>getUIArea</code></td></tr>
+            <tr><td><code>ui</code></td><td><code>registerUI</code> / <code>registerFileMenuItem</code> / <code>registerTool</code> / <code>registerBrush</code> / <code>getUIArea</code> / <code>dialog.*</code></td></tr>
             <tr><td><code>shapes.read</code></td><td><code>getSelected</code> / <code>getLayers</code> / <code>getObjectsBy*</code> / <code>isLayer*</code> / <code>getSceneSnapshot</code> / <code>scene.find, get, getSelection, getGroupMembers</code></td></tr>
             <tr><td><code>shapes.write</code></td><td><code>addShape</code> / <code>addObject</code> / <code>updateObject</code> / <code>removeObject</code> / <code>setSelectedPatch</code> / <code>createLayer</code> / <code>registerShapeType</code> / <code>registerThreeRenderer</code> / the modifying methods of <code>scene</code></td></tr>
             <tr><td><code>blocks</code></td><td><code>registerTriggerBlock</code> / <code>registerActionBlock</code> / <code>blocks.*</code></td></tr>
@@ -623,7 +627,7 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["when the app is 
             <tr><td><code>network</code></td><td><code>libraries.load</code> / <code>declare</code> / <code>get</code></td></tr>
           </tbody>
         </table>
-        <p><code>registerMod</code> / <code>toast</code> / <code>setStatus</code> / <code>redraw</code> / <code>getBounds</code> / <code>getCenter</code> / <code>getAsset</code> / <code>log</code> / <code>getModInfo</code> can be used without any permission.</p>
+        <p><code>registerMod</code> / <code>toast</code> / <code>setStatus</code> / <code>redraw</code> / <code>getBounds</code> / <code>getCenter</code> / <code>getAsset</code> / <code>log</code> / <code>getModInfo</code> / <code>settings.*</code> can be used without any permission.</p>
         <h3>Namespaces</h3>
         <p>Only for MODs that write <code>permissions</code>. The ids passed to <code>registerTool</code> / <code>registerBrush</code> / <code>registerUI</code> / <code>registerFileMenuItem</code> / <code>registerShapeType</code> / <code>registerTriggerBlock</code> / <code>registerActionBlock</code> / <code>blocks.register</code> / <code>blocks.registerCategory</code> must start with the MOD name (<code>my_mod_xxx</code> or <code>mod_my_mod_xxx</code>; <code>.</code> <code>:</code> <code>-</code> separators are also allowed). Otherwise <code>ModNamespaceError</code> is thrown. <code>data</code> is stopped if it points at a MOD name other than your own (unless you have <code>data.others</code>).</p>
         <h3>Error isolation and stopping</h3>
@@ -636,7 +640,7 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["when the app is 
         <h3>Other limits</h3>
         <p>These apply to all MODs. <code>api.log</code> accepts up to 100 entries per second (the rest are omitted, and that is recorded in the log). At install time, the <code>id</code> in mod.json may contain only ASCII letters, digits, <code>_</code>, <code>-</code> and <code>.</code> (start with a letter or digit, up to 64 characters); the ZIP may be up to 30 MB, 500 files and 80 MB unpacked; paths containing <code>..</code> are not imported.</p>
         <h3>The MOD's gateway</h3>
-        <p><strong>Only while</strong> a MOD's <code>main.js</code> is running, <code>window.AnimationApp</code> is a gateway dedicated to that MOD (<code>api.modId</code> and <code>api.log</code> are added). Hold it as <code>const api = window.AnimationApp;</code> at the top of <code>main.js</code> (if you reference <code>window.AnimationApp</code> asynchronously later, you get the real one that bypasses the gateway).</p>
+        <p><strong>Only while</strong> a MOD's <code>main.js</code> is running, <code>window.AnimationApp</code> is a gateway dedicated to that MOD (<code>api.modId</code> and <code>api.log</code> are added). Hold it as <code>const api = window.AnimationApp;</code> at the top of <code>main.js</code> The name <strong><code>AnimationApp</code> itself</strong> inside your code is also fixed to that MOD's gateway, so even if you write <code>AnimationApp.xxx</code> after a <code>setTimeout</code> or an <code>await</code>, permissions, logging and error isolation still apply (<code>const AnimationApp = window.AnimationApp;</code> also works). However, if you explicitly read <code>window.AnimationApp</code> after <code>main.js</code> has finished, you get the real one that bypasses the gateway.</p>
       </section>
 
       <section id="api-events">
@@ -693,6 +697,64 @@ api.data.registerMigration("my_mod", {
         </table>
         <p>Even if opened in an environment without the MOD installed, the data is kept rather than discarded, and remains as-is after re-saving. A MOD that has stored data is treated as a "required MOD", and a warning appears when the work is opened without it. Old files without <code>modData</code> can still be opened as they are. Broken entries are ignored. Creating a new work empties it.</p>
         <div class="note">MOD data is <strong>not subject to Undo/Redo</strong> (it is saved separately from shapes). Calling <code>set</code> marks the work as "unsaved".</div>
+      </section>
+
+      <section id="api-settings">
+        <h4 class="api-cat">UI</h4>
+        <h3>settings — MOD settings</h3>
+        <p>If you declare the setting items of a MOD, a <strong>"Settings" button appears in the MOD list</strong> and the items can be edited in the app's own design. Values are stored per MOD in the user's browser (localStorage) and are <strong>not put into the project file</strong> (for per-project data, use <code>api.data</code>). No permission is required.</p>
+<pre><code>const api = window.AnimationApp;
+api.registerMod({ id: 'my_mod' });
+api.settings.declare({ title: 'My MOD', fields: [
+  { key: 'speed', type: 'number', label: 'Speed', default: 5, min: 1, max: 10, step: 1 },
+  { key: 'on',    type: 'boolean', label: 'Enabled', default: true },
+  { key: 'mode',  type: 'select', label: 'Mode', options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] }
+] });
+api.settings.onChange(e =&gt; api.log.info(e.key, '→', e.value));
+const speed = api.settings.get('speed');</code></pre>
+        <table class="api-table">
+          <thead><tr><th>Field option</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>type</code></td><td><code>boolean</code> / <code>number</code> / <code>range</code> (slider) / <code>string</code> / <code>select</code> (needs <code>options</code>) / <code>color</code> (<code>#rrggbb</code>). If omitted, it is chosen from the type of <code>default</code></td></tr>
+            <tr><td><code>label</code> <code>description</code></td><td>The name and the supporting text shown on screen</td></tr>
+            <tr><td><code>default</code></td><td>The default value (if omitted, the default for the type: false / min or 0 / the first option / <code>#ffffff</code> / empty string)</td></tr>
+            <tr><td><code>min</code> <code>max</code> <code>step</code></td><td>Range and step for <code>number</code> and <code>range</code>. Out-of-range values are <strong>clamped</strong></td></tr>
+            <tr><td><code>maxLength</code></td><td>Maximum length of a <code>string</code> (default 1000)</td></tr>
+          </tbody>
+        </table>
+        <table class="api-table">
+          <thead><tr><th>Method</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>declare(schema, {title})</code></td><td>Declares the setting items (an array, or <code>{ title, fields }</code>). An invalid declaration throws <code>TypeError</code></td></tr>
+            <tr><td><code>get(key)</code> / <code>getAll()</code></td><td>The current value (the saved value, or the default if none)</td></tr>
+            <tr><td><code>set(key, value)</code></td><td>Changes a value. Returns the value adjusted to the type and range, and calls <code>onChange</code> if it changed</td></tr>
+            <tr><td><code>reset(key?)</code></td><td>Returns to the default (all keys if <code>key</code> is omitted)</td></tr>
+            <tr><td><code>onChange(fn)</code></td><td><code>fn({ key, value, oldValue, modId })</code>. Returns a function that unsubscribes. An exception is counted as a MOD error</td></tr>
+            <tr><td><code>open()</code></td><td>Opens the settings dialog. On OK it saves the changes and returns <code>{key: value}</code>; on cancel it returns <code>null</code></td></tr>
+            <tr><td><code>has()</code> / <code>getSchema()</code></td><td>Whether it has been declared / a copy of the declaration</td></tr>
+          </tbody>
+        </table>
+        <div class="note">Through the MOD's own gateway (<code>api</code>), <code>modId</code> is filled in automatically. The real object that does not go through the gateway (<code>AnimationApp.settings</code>) takes <strong><code>modId</code> as the first argument</strong>, as in <code>get(modId, key)</code>. Settings are kept when a MOD is uninstalled.</div>
+      </section>
+
+      <section id="api-dialog">
+        <h3>dialog — dialogs and forms</h3>
+        <p>Shows dialogs in the app's design instead of <code>window.alert</code> / <code>confirm</code> / <code>prompt</code>. All of them return a Promise, and Esc or a click on the background counts as cancel. <strong>The <code>ui</code> permission is required.</strong> Text is <strong>not interpreted as HTML</strong>.</p>
+        <table class="api-table">
+          <thead><tr><th>Method</th><th>Returns</th></tr></thead>
+          <tbody>
+            <tr><td><code>dialog.alert(message | { title, message })</code></td><td><code>void</code> (when closed)</td></tr>
+            <tr><td><code>dialog.confirm({ title, message, okLabel, cancelLabel, danger })</code></td><td><code>true</code> / <code>false</code></td></tr>
+            <tr><td><code>dialog.prompt({ title, message, value, placeholder, okLabel })</code></td><td>The entered text; <code>null</code> on cancel</td></tr>
+            <tr><td><code>dialog.form({ title, message, fields, values, okLabel })</code></td><td><code>{ key: value }</code>; <code>null</code> on cancel</td></tr>
+          </tbody>
+        </table>
+        <p><code>fields</code> is written the same way as for <code>settings.declare</code>, and <code>values</code> gives the initial values.</p>
+<pre><code>const r = await api.dialog.form({ title: 'Make stars', fields: [
+  { key: 'n', type: 'number', label: 'Count', default: 5, min: 1, max: 50 },
+  { key: 'col', type: 'color', label: 'Color', default: '#ffcc00' }
+] });
+if (r) makeStars(r.n, r.col);</code></pre>
       </section>
 
       <section id="api-scene">

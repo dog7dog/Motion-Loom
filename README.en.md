@@ -468,6 +468,8 @@ node mod-physics-api.mjs chromium       # MOD API: api.physics (operations, read
 node mod-lifecycle.mjs chromium         # MOD API: event subscription, MOD-specific data, bulk shape operations
 node mod-blocks.mjs chromium            # MOD API: custom blocks, JS generation, kept even when the MOD is missing
 node mod-guard.mjs chromium             # MOD: permissions, namespaces, error isolation, logs, dependencies
+node mod-ui-api.mjs chromium            # MOD: fixed gateway, settings, dialog
+node mod-dts.mjs chromium               # MOD API type definitions (docs/mod-api.d.ts) vs the runtime API
 node mod-hardening.mjs chromium         # MOD: overwrite protection, async errors, slow calls, log rate, read-only copies
 node phys-lab.mjs chromium             # physics stability (tunneling, stacking, many bodies, leaks, etc.)
 node phys-perf.mjs <app location> out.json chromium   # physics performance measurement (chrome can also be given as the engine)

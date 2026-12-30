@@ -580,7 +580,7 @@ You can write the following fields in `mod.json` (all optional; existing MODs th
 
 | Field | Description |
 |---|---|
-| `apiVersion` | The range of MOD API versions required (`api.apiVersion`, currently `1.2.0`). A MOD that does not satisfy it cannot be installed, and at startup it is stopped with a reason. Ranges can be `*`, `1.2`, `^1.0`, `~1.2`, `>=1.0 <2`, etc. |
+| `apiVersion` | The range of MOD API versions required (`api.apiVersion`, currently `1.3.0`). A MOD that does not satisfy it cannot be installed, and at startup it is stopped with a reason. Ranges can be `*`, `1.2`, `^1.0`, `~1.2`, `>=1.0 <2`, etc. |
 | `permissions` | A declaration of the operations the MOD uses. **Only for MODs that write it**, operations that are not declared are stopped (`ModPermissionError`) and id namespaces are also checked. MODs that omit it keep full access as before (no checks) |
 | `dependencies` | The ids and version ranges of the MODs it depends on (`{ "base_mod": "^1.0" }` or `["base_mod"]`). A MOD whose dependency is missing or does not match cannot be installed, and at startup dependencies are run first. When you uninstall a MOD that others depend on, the dependent MODs are listed |
 
@@ -588,7 +588,7 @@ You can write the following fields in `mod.json` (all optional; existing MODs th
 
 | Permission | Operations it allows |
 |---|---|
-| `ui` | `registerUI` / `registerFileMenuItem` / `registerTool` / `registerBrush` / `getUIArea` |
+| `ui` | `registerUI` / `registerFileMenuItem` / `registerTool` / `registerBrush` / `getUIArea` / `dialog.*` |
 | `shapes.read` | `getSelected` / `getLayers` / `getObjectsBy*` / `isLayer*` / `getSceneSnapshot` / `scene.find・get・getSelection・getGroupMembers` |
 | `shapes.write` | `addShape` / `addObject` / `updateObject` / `removeObject` / `setSelectedPatch` / `createLayer` / `registerShapeType` / `registerThreeRenderer` / the mutating `scene` methods |
 | `blocks` | `registerTriggerBlock` / `registerActionBlock` / `blocks.*` |
@@ -598,7 +598,7 @@ You can write the following fields in `mod.json` (all optional; existing MODs th
 | `events` | `on` / `off` / `once` / `physics.on` |
 | `network` | `libraries.load` / `declare` / `get` |
 
-`registerMod` / `toast` / `setStatus` / `redraw` / `getBounds` / `getCenter` / `getAsset` / `log` / `getModInfo` can be used without any permission.
+`registerMod` / `toast` / `setStatus` / `redraw` / `getBounds` / `getCenter` / `getAsset` / `log` / `getModInfo` / `settings.*` can be used without any permission.
 
 **Namespaces** (only for MODs that write `permissions`): The ids passed to `registerTool` / `registerBrush` / `registerUI` / `registerFileMenuItem` / `registerShapeType` / `registerTriggerBlock` / `registerActionBlock` /
 `blocks.register` / `blocks.registerCategory` must start with the MOD name (`my_mod_xxx` or `mod_my_mod_xxx`; `.` `:` `-` separators are also accepted). Otherwise `ModNamespaceError` is thrown.
@@ -613,7 +613,7 @@ The MOD list shows "Stopped due to errors" with the reason, and reloading brings
 You can view and copy it with the "Log" button in the MOD list. You can also read it with `api.getModLogs(modId)` / `api.getModInfo(modId)` (permissions, stopped state, error count).
 
 **The MOD's own handle**: Only **while your `main.js` is running**, `window.AnimationApp` is a handle dedicated to that MOD (it adds `api.modId` and `api.log`).
-Keep it at the top of `main.js` with `const api = window.AnimationApp;` (if you look up `window.AnimationApp` later, asynchronously, you get the real object, which bypasses the handle).
+Keep it at the top of `main.js` with `const api = window.AnimationApp;` The name **`AnimationApp` itself** inside your code is also fixed to that MOD's handle, so even if you write `AnimationApp.xxx` after a `setTimeout` or an `await`, permissions, logging and error isolation still apply (`const AnimationApp = window.AnimationApp;` also works). However, if you explicitly read `window.AnimationApp` after `main.js` has finished, you get the real object, which bypasses the handle.
 
 **Protecting the window** (only for MODs that declare `permissions`):
 - The app's API cannot be overwritten (`AnimationApp.registerUI = ...`, `delete AnimationApp.toast`, `physics.xxx = ...`, and so on; `ModPermissionError`). Assigning a new name goes into a per-MOD store and does not affect other MODs or the app. Legacy MODs without `permissions` can still overwrite as before, but a warning is logged.
@@ -621,6 +621,68 @@ Keep it at the top of `main.js` with `const api = window.AnimationApp;` (if you 
 
 **Other limits** (apply to all MODs): `api.log` accepts up to 100 entries per second (the rest are omitted, and that is recorded in the log). At install time, the `id` in mod.json may contain only ASCII letters, digits, `_`, `-` and `.` (start with a letter or digit, up to 64 characters); the ZIP may be up to 30 MB, 500 files and 80 MB unpacked; paths containing `..` are not imported.
 
+
+---
+
+## settings — MOD settings
+
+If you declare the setting items of a MOD, a **"Settings" button appears in the MOD list** and the items can be edited in the app's own design. Values are stored per MOD in the user's browser (localStorage) and are **not put into the project file** (for per-project data, use `api.data`). No permission is required.
+
+```js
+const api = window.AnimationApp;
+api.registerMod({ id: 'my_mod' });
+api.settings.declare({ title: 'My MOD', fields: [
+  { key: 'speed', type: 'number', label: 'Speed', default: 5, min: 1, max: 10, step: 1 },
+  { key: 'on',    type: 'boolean', label: 'Enabled', default: true },
+  { key: 'mode',  type: 'select', label: 'Mode', options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] }
+] });
+api.settings.onChange(e => api.log.info(e.key, '→', e.value));   // change notification
+const speed = api.settings.get('speed');
+```
+
+| Field option | Meaning |
+|---|---|
+| `type` | `boolean` / `number` / `range` (slider) / `string` / `select` (needs `options`) / `color` (`#rrggbb`). If omitted, it is chosen from the type of `default` |
+| `label`, `description` | The name and the supporting text shown on screen |
+| `default` | The default value (if omitted, the default for the type: false / min or 0 / the first option / `#ffffff` / empty string) |
+| `min`, `max`, `step` | Range and step for `number` and `range`. Out-of-range values are **clamped** |
+| `maxLength` | Maximum length of a `string` (default 1000) |
+
+| Method | Meaning |
+|---|---|
+| `declare(schema, {title})` | Declares the setting items (an array, or `{ title, fields }`). An invalid declaration throws `TypeError` |
+| `get(key)` / `getAll()` | The current value (the saved value, or the default if none) |
+| `set(key, value)` | Changes a value. Returns the value adjusted to the type and range, and calls `onChange` if it changed |
+| `reset(key?)` | Returns to the default (all keys if `key` is omitted) |
+| `onChange(fn)` | `fn({ key, value, oldValue, modId })`. Returns a function that unsubscribes. An exception is counted as a MOD error |
+| `open()` | Opens the settings dialog. On OK it saves the changes and returns `{key: value}`; on cancel it returns `null` |
+| `has()` / `getSchema()` | Whether it has been declared / a copy of the declaration |
+
+Through the MOD's own handle (`api`), `modId` is filled in automatically. The real object that does not go through the handle (`AnimationApp.settings`) takes **`modId` as the first argument**, as in `get(modId, key)`.
+Settings are kept when a MOD is uninstalled (they are available again if you reinstall it).
+
+---
+
+## dialog — dialogs and forms
+
+Shows dialogs in the app's design instead of `window.alert` / `confirm` / `prompt`. All of them return a Promise, and Esc or a click on the background counts as cancel. **The `ui` permission is required.** Text is **not interpreted as HTML**.
+
+| Method | Returns |
+|---|---|
+| `dialog.alert(message \| { title, message })` | `void` (when closed) |
+| `dialog.confirm({ title, message, okLabel, cancelLabel, danger })` | `true` / `false` |
+| `dialog.prompt({ title, message, value, placeholder, okLabel })` | The entered text; `null` on cancel |
+| `dialog.form({ title, message, fields, values, okLabel })` | `{ key: value }`; `null` on cancel |
+
+`fields` is written the same way as for `settings.declare`, and `values` gives the initial values.
+
+```js
+const r = await api.dialog.form({ title: 'Make stars', fields: [
+  { key: 'n', type: 'number', label: 'Count', default: 5, min: 1, max: 50 },
+  { key: 'col', type: 'color', label: 'Color', default: '#ffcc00' }
+] });
+if (r) makeStars(r.n, r.col);
+```
 
 ---
 

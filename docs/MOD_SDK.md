@@ -117,6 +117,10 @@ MODが追加したブロック・図形・UIなどを個別に取り消す仕組
 
 ---
 
+## 型定義（エディタの補完）
+
+[mod-api.d.ts](mod-api.d.ts) を MOD のフォルダに置くと、VS Code などで `AnimationApp.` の補完と型チェックが効きます（JavaScript のままでも、ファイルの先頭に `// @ts-check` と `/// <reference path="mod-api.d.ts" />` を書けば使えます）。
+
 ## 詳細リファレンス
 
 - [MOD_API_REFERENCE.md](./MOD_API_REFERENCE.md) — 全 API の仕様

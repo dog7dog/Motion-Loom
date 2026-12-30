@@ -7,6 +7,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ## [Unreleased]
 
 ### Added
+- Added `api.settings` (declare a MOD's setting items and edit them from the "Settings" button in the MOD list; saved in the browser) and `api.dialog` (`alert` / `confirm` / `prompt` / `form`; permission `ui`) to the MOD API (MOD API 1.3.0).
+- The name `AnimationApp` inside a MOD's code is now fixed to that MOD's gateway, so permissions, logging and error isolation also apply after a `setTimeout` or an `await`.
+- Added the MOD API type definitions `docs/mod-api.d.ts` (completion and type checking in the editor).
 - MOD API hardening: a MOD that declares permissions cannot overwrite the app's API; a read-only MOD (`shapes.read` only) receives copies of results and events; failing `async` callbacks and calls slower than 250 ms are counted as errors and stop the MOD if they continue; `api.log` is limited to 100 entries per second; at install time the MOD `id` (letters, digits and `_-.`, up to 64 characters), ZIP size (30 MB), file count (500) and unpacked size (80 MB) are checked.
 - Added `api.blocks` to the MOD API, an extension of the coding blocks (custom categories; action / value / condition / event blocks and custom JS generation. Works in exported HTML too. Includes syntax checking, error isolation, and keeping blocks even when the MOD is not installed).
 - Added optional `apiVersion` / `permissions` / `dependencies` to a MOD's `mod.json`. This brings permission confirmation and runtime restrictions, id namespaces, per-MOD error isolation and automatic stopping, a MOD-specific log (`api.log`, "Log" in the MOD list), load order of dependent MODs, and a warning on uninstall. Existing MODs that do not declare `permissions` keep working as before. These are restrictions at the entrance of the MOD API, not safe isolation (a sandbox).

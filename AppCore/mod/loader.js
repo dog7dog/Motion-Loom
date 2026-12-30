@@ -159,7 +159,10 @@ function _executeZipMod(manifest, files, assetMap) {
   window.__mpZipModExecuting = true;
   try {
     // 実行中だけ window.AnimationApp を「このMOD専用の窓口」にする（権限・名前空間・エラー隔離・ログ。guard.js）
-    const run = () => new Function('__assets', '__modId', combined)(assetMap, manifest.id);
+    // さらに、コードの中の「AnimationApp」という名前そのものも窓口に固定する（引数として渡す）。
+    // こうすると、main.js の終了後に setTimeout や await の先で AnimationApp を使っても、窓口を通る。
+    // 内側にもう1枚関数を挟むのは、MOD側が `const AnimationApp = ...` と書いても名前が衝突しないようにするため。
+    const run = api => new Function('__assets', '__modId', 'AnimationApp', 'return (function () {\n' + combined + '\n}).call(this);')(assetMap, manifest.id, api || window.AnimationApp);
     if (window.mlcModGuard) { mlcModGuard.register(manifest); mlcModGuard.runAsMod(manifest.id, run); }
     else run();
   } finally {
@@ -459,6 +462,7 @@ function showModsModal() {
             ${m.enabled ? '' : `<span class="mod-level" style="background:var(--warn)">${m._off === 'safe' ? 'セーフモードで停止中' : (m._off === 'dep' ? '動かせません' : (m.error ? '起動に失敗' : '無効'))}</span>`}
             ${m._suspended ? '<span class="mod-level" style="background:var(--warn)">エラーで停止中</span>' : ''}
             ${m.permissions ? '<span class="mod-level" title="mod.json に権限を宣言しているMOD">権限宣言あり</span>' : '<span class="mod-level" title="permissions の宣言がない従来形式。MOD APIの全機能を使えます">権限宣言なし</span>'}
+            ${window.AnimationApp && AnimationApp.settings && AnimationApp.settings.has(m.id) ? `<button class="mlc-btn mod-settings-btn" data-zip-id="${escapeHtml(m.id)}">設定</button>` : ''}
             <button class="mlc-btn mod-log-btn" data-zip-id="${escapeHtml(m.id)}">ログ</button>
             ${_SAFE_MODS ? '' : `<button class="mlc-btn mod-toggle-btn" data-zip-id="${escapeHtml(m.id)}" data-on="${m.enabled ? '1' : '0'}">${m.enabled ? '無効にする' : '有効にする'}</button>`}
             <button class="mlc-btn danger mod-uninstall-btn" data-zip-id="${escapeHtml(m.id)}">アンインストール</button>
@@ -499,6 +503,9 @@ function showModsModal() {
           toast('ti-puzzle', turnOn ? 'MODを有効にしました。再読み込みします…' : 'MODを無効にしました。再読み込みします…');
           setTimeout(() => location.reload(), 500);
         });
+      });
+      modal.querySelectorAll('.mod-settings-btn').forEach(btn => {
+        btn.addEventListener('click', e => { e.stopPropagation(); AnimationApp.settings.open(btn.dataset.zipId); });
       });
       modal.querySelectorAll('.mod-log-btn').forEach(btn => {
         btn.addEventListener('click', e => { e.stopPropagation(); showModLog(btn.dataset.zipId); });

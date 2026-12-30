@@ -7,6 +7,9 @@
 ## [未リリース]
 
 ### 追加
+- MOD API に `api.settings`（MODの設定項目を宣言すると、MOD一覧の「設定」ボタンから編集できる。ブラウザに保存）と `api.dialog`（`alert` / `confirm` / `prompt` / `form`。権限 `ui`）を追加（MOD API 1.3.0）。
+- MODのコードの中の `AnimationApp` という名前を、そのMODの窓口に固定。`setTimeout` や `await` のあとでも、権限・ログ・エラー隔離が効く。
+- MOD API の型定義 `docs/mod-api.d.ts`（エディタで補完・型チェックができる）を追加。
 - MOD API の堅牢化: 権限を宣言したMODは本体のAPIを書き換えられない／読み取り専用（`shapes.read` のみ）のMODには結果とイベントの複製を渡す／`async` コールバックの失敗と250msを超える遅い処理もエラーとして数え、続くと停止／`api.log` は1秒100件まで／インストール時に MOD の `id`（英数字・`_-.`、64文字以内）・ZIPのサイズ（30MB）・ファイル数（500）・展開後サイズ（80MB）を検査。
 - MOD API に コーディングブロックの拡張 `api.blocks`（独自カテゴリ・動作／値／条件／イベントブロックと独自のJS生成。書き出しHTMLでも動く。構文チェック・エラー隔離・MOD未導入でもブロックを保持）を追加。
 - MOD の `mod.json` に `apiVersion` / `permissions` / `dependencies` を追加（任意）。権限の確認と実行時の制限、id の名前空間、MODごとのエラー隔離と自動停止、MOD専用ログ（`api.log`、MOD一覧の「ログ」）、依存MODの読み込み順とアンインストール時の警告。`permissions` を書かない従来のMODは、これまでどおり動く。これは MOD API の入口での制限で、安全な隔離（サンドボックス）ではない。

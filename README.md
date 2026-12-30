@@ -469,6 +469,8 @@ node mod-physics-api.mjs chromium       # MOD API: api.physics（操作・読み
 node mod-lifecycle.mjs chromium         # MOD API: イベント購読・MOD専用データ・図形一括操作
 node mod-blocks.mjs chromium            # MOD API: 独自ブロック・JS生成・未導入でも保持
 node mod-guard.mjs chromium             # MOD: 権限・名前空間・エラー隔離・ログ・依存関係
+node mod-ui-api.mjs chromium            # MOD: 窓口の固定・settings・dialog
+node mod-dts.mjs chromium               # MOD API の型定義（docs/mod-api.d.ts）と実行時のAPIの突き合わせ
 node mod-hardening.mjs chromium         # MOD: 上書き禁止・非同期エラー・遅い処理・ログ流量・読み取り専用の複製
 node phys-lab.mjs chromium             # 物理の安定性（すり抜け・積み重ね・多数・リークなど）
 node phys-perf.mjs <アプリの場所> out.json chromium   # 物理の性能測定（engine に chrome も指定可）
