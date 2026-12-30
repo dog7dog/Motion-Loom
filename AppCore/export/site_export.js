@@ -132,7 +132,10 @@ async function _prepareBlocksForOutput(actionLabel) {
 async function exportSiteHtml() {
   if (!(await _prepareBlocksForOutput('書き出し'))) return;
   if (typeof ensureShapeIds === 'function') ensureShapeIds();
-  const html = buildSiteHtml();
+  if (typeof mlcModEmit === 'function') mlcModEmit('exportStart', { format: 'html' });
+  let html;
+  try { html = buildSiteHtml(); }
+  catch (err) { if (typeof mlcModEmit === 'function') mlcModEmit('exportEnd', { format: 'html', ok: false, error: String(err && err.message || err) }); throw err; }
   const blob = new Blob([html], { type: 'text/html' });
   const url = URL.createObjectURL(blob);
   const name = (document.getElementById('proj-name')?.textContent || 'magic-paint').replace('.mlc', '');
@@ -148,6 +151,7 @@ async function exportSiteHtml() {
   if (typeof closeFileMenu === 'function') closeFileMenu();
   if (typeof toast === 'function') toast('ti-file-export', 'HTMLを書き出しました');
   window.dispatchEvent(new CustomEvent('wam:export'));
+  if (typeof mlcModEmit === 'function') mlcModEmit('exportEnd', { format: 'html', ok: true, name });
 }
 
 // 直前に開いたプレビュー窓。ここの表示サイズが「実際の1ページ」になる。

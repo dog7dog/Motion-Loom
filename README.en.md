@@ -423,6 +423,9 @@ No sample MODs are bundled. See the MOD SDK below for how to make one.
   scale, move, ...), so they plug straight into toolbox display and
   CSS/JS generation.
 - **physics.\*** — Operate, read, and subscribe to events of the physics (e.g. `setVelocity()` / `getBody()` / `on('broken', …)`; see [docs/en/MOD_API_REFERENCE.md](docs/en/MOD_API_REFERENCE.md) for details)
+- **on() / off() / once()** — Subscribe to events for projects, shapes, selection, preview, export, and MOD enable/disable
+- **data.\*** — Save and restore MOD-specific data in `.mlc` (with version migration)
+- **scene.\*** — Find, bulk-update, duplicate, and group shapes and layers, with a single Undo step for a whole batch (`transaction`)
 - libraries.load() / libraries.declare() / libraries.get() / libraries.has() / libraries.list() (register and use external libraries)
 
 ---
@@ -460,6 +463,7 @@ node rc3-samples.mjs chromium          # do the physics samples behave as descri
 node rc3-touch.mjs chromium            # "when touched" block and hit detection
 node rc3-input.mjs chromium            # movement-mode blocks and input (boolean) blocks
 node mod-physics-api.mjs chromium       # MOD API: api.physics (operations, reads, events)
+node mod-lifecycle.mjs chromium         # MOD API: event subscription, MOD-specific data, bulk shape operations
 node phys-lab.mjs chromium             # physics stability (tunneling, stacking, many bodies, leaks, etc.)
 node phys-perf.mjs <app location> out.json chromium   # physics performance measurement (chrome can also be given as the engine)
 node compat.mjs chromium               # project compatibility: old formats, huge projects, special characters, etc.

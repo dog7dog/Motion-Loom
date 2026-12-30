@@ -410,6 +410,104 @@ Note: physics cannot be rewound. Operations made from rules or MODs return to th
 
 ---
 
+## on / off / once — Lifecycle events
+
+MODs can subscribe to events from the app itself. With no subscribers, the app does no extra work. If a handler throws,
+other handlers and the app are unaffected (the error is logged to the console).
+
+```js
+const off = api.on("shapeAdd", e => console.log("added", e.id, e.shape));
+off();                                  // unsubscribe (api.off("shapeAdd", fn) also works)
+api.once("projectLoad", e => { /* fires once */ });
+api.eventTypes;                         // list of available event names
+```
+
+| Event | Fired when | Payload (in addition to `e.type`) |
+|---|---|---|
+| `projectNew` | A new project was created | `width`, `height` |
+| `projectLoad` | A project (.mlc or sample) was loaded | `name` |
+| `projectSave` | A .mlc file was saved | `name` |
+| `shapeAdd` | A shape was added | `id`, `shape` |
+| `shapeChange` | The contents of a shape changed | `id`, `shape`, `changed` (array of changed property names) |
+| `shapeRemove` | A shape was removed | `id`, `shape` (the object just before removal) |
+| `selectionChange` | The selection changed | `selected` (id of the primary selection), `ids` |
+| `previewStart` / `previewStop` | Entered / left the Canvas tab (preview) | — |
+| `exportStart` / `exportEnd` | HTML export started / finished | `format`; `exportEnd` also has `ok` (`name` on success, `error` on failure) |
+| `modEnable` / `modDisable` | A MOD was enabled, disabled, or uninstalled | `id`, `reason` (`toggle` / `uninstall`) |
+
+- Shape and selection events are detected by diffing against the previous state after each redraw (checked once per frame).
+  Changes from Undo/Redo and from other MODs are reported too. **While subscribed, projects with a very large number of shapes become slightly slower.**
+- Right after a project is loaded or created, existing shapes are not reported as a flood of "added" events (only `projectLoad` / `projectNew` are delivered).
+- When `modEnable` / `modDisable` arrives, the MOD has not stopped yet. The actual switch takes effect on the next load.
+  You can do cleanup and saving here.
+
+---
+
+## data — MOD-specific data
+
+Saves and restores per-MOD settings and data inside the `.mlc` file (`modData`).
+
+```js
+api.data.set("my_mod", "settings", { grid: 20, theme: "dark" });
+api.data.get("my_mod", "settings");            // → { grid: 20, theme: "dark" }
+api.data.get("my_mod", "nothing", 5);          // → 5 (default when missing)
+api.data.get("my_mod");                         // → all data for that MOD
+
+// When you change the data format: register the current format version and a function that upgrades old data
+api.data.registerMigration("my_mod", {
+  version: 2,
+  migrate(data, fromVersion) { return { ...data, grid: data.gridSize ?? 20 }; }
+});
+```
+
+| Method | Description |
+|---|---|
+| `set(modId, key, value)` / `setAll(modId, obj)` | Save. Values must be JSON-serializable (functions throw `TypeError`). Limit of 1 MB per MOD (exceeding it throws `RangeError`; nothing changes on failure) |
+| `get(modId, key?, fallback?)` | Read. A copy is returned, so modifying it does not change the saved data |
+| `remove(modId, key)` / `clear(modId)` / `has(modId, key?)` / `list()` | Delete / check / list the MODs that have data |
+| `registerMigration(modId, {version, migrate})` | The current data-format version (integer >= 1) and a migration function. If saved data is older, `migrate(data, fromVersion)` is called immediately. On failure the original data is kept |
+| `getVersion(modId)` / `status(modId)` | `status` is `ok` / `needsMigration` / `newer` (a newer format than this MOD supports) / `missingMod` (the MOD is not installed) / `none` |
+| `getMissingMods()` | IDs of MODs this project needs but that are not currently installed |
+
+- If the project is opened where the MOD is not installed, the data is kept rather than discarded and survives re-saving.
+  A MOD that stored data is treated as a "required MOD", and opening the project without it shows a warning.
+- Older files without `modData` open as before. Corrupted entries are ignored. Creating a new project clears the data.
+- **Not covered by Undo/Redo** (it is stored separately from shapes). Calling `set` marks the project as "unsaved".
+
+---
+
+## scene — Bulk operations on shapes and layers
+
+Search, bulk update, duplicate, group, and layer moves, plus `transaction()`, which combines several operations into **a single Undo step**.
+`targets` can be a shape object, a shape id, an array of those, or a predicate `(shape) => boolean`.
+Each operation is a single Undo step on its own (when called inside a `transaction`, they merge into the one outer step).
+
+```js
+const s = api.scene;
+s.transaction(() => {                           // one Undo step; if an exception is thrown, everything is rolled back
+  const boxes = s.find({ type: "rect", nameIncludes: "box" });
+  s.update(boxes, shape => ({ color: "#ff0000" }));
+  const copies = s.duplicate(boxes, { dx: 100, dy: 0 });
+  s.group(copies);
+}, "Duplicate boxes");
+```
+
+| Method | Description |
+|---|---|
+| `find(query)` / `get(idOrShape)` | `query`: `type`, `types[]`, `name` (string/RegExp), `nameIncludes`, `layerId`, `groupId`, `modId`, `engine`, `hidden`, `selected`, `where(fn)` |
+| `add(shape or array)` | Adds shapes and returns them as an array (same defaults as `addShape`) |
+| `update(targets, patch or (shape)=>patch)` | Bulk update |
+| `remove(targets)` / `move(targets, dx, dy)` | Delete (returns the count) / move (the app handles per-shape-type coordinates) |
+| `duplicate(targets, {dx, dy, layerId})` | Duplicate (offset 16px right and down by default). Shapes that shared a group become one new group |
+| `group(targets)` / `ungroup(targets or groupId)` / `getGroupMembers(groupId)` | Group two or more shapes (returns the `groupId`) / ungroup / list members |
+| `getSelection()` / `select(targets)` | Get / change the selection |
+| `moveToLayer(targets, layerId)` | Move shapes to another layer (folders are not allowed) |
+| `updateLayer(layerId, patch)` | Only `name`, `color`, `visible`, `locked`, `opacity`, `blendMode`, `collapsed` can be changed |
+| `moveLayer(layerId, {to, parentId})` | Order (0 = bottom) and moving in/out of folders (`parentId: null` moves it out; a layer cannot be put inside itself) |
+| `transaction(fn, label?)` | Combines synchronous work into one Undo step. If `fn` throws, shapes and history are restored. If nothing changed, nothing is added to history. Promises are not awaited |
+
+---
+
 ## Utilities
 
 ```js

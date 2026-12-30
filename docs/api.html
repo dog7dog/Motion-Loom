@@ -49,6 +49,9 @@
         <a class="sub" href="#api-util">ユーティリティ</a>
         <a class="sub" href="#api-getObjectsBy">getObjectsBy 系</a>
         <a class="sub" href="#api-getAsset">getAsset</a>
+        <a class="sub" href="#api-events">on / off / once（イベント）</a>
+        <a class="sub" href="#api-data">data（MODデータ）</a>
+        <a class="sub" href="#api-scene">scene（一括操作）</a>
         <a class="sub" href="#api-physics">physics（物理演算）</a>
         <a class="sub" href="#api-libraries">libraries</a>
       </div>
@@ -199,6 +202,9 @@
           <a href="#api-util">toast / setStatus</a>
           <a href="#api-getObjectsBy">getObjectsBy*</a>
           <a href="#api-getAsset">getAsset</a>
+          <a href="#api-events">on / off / once</a>
+          <a href="#api-data">data</a>
+          <a href="#api-scene">scene</a>
           <a href="#api-physics">physics</a>
           <a href="#api-libraries">libraries</a>
         </div>
@@ -527,6 +533,91 @@ api.getObjectsByEngine("threejs");</code></pre>
         <pre><code>const url = api.getAsset("my_mod", "assets/icon.png");
 img.src = url;</code></pre>
         <p>MODの実行コード内（<code>main.js</code>）では、<code>__assets["assets/icon.png"]</code> で直接参照する方が簡単です。<code>getAsset</code> は他のMODのアセットを参照したい場合や、<code>modId</code> を動的に扱いたい場合に使います。</p>
+      </section>
+
+      <section id="api-events">
+        <h4 class="api-cat">ライフサイクル</h4>
+        <h3>on / off / once — ライフサイクルイベント</h3>
+        <p>本体の出来事を MOD から購読できます。購読者がいなければ本体の処理は増えません。ハンドラーで例外が出ても、他のハンドラーや本体には影響しません（コンソールに出ます）。</p>
+        <pre><code>const off = api.on("shapeAdd", e =&gt; console.log("追加", e.id, e.shape));
+off();                                  // 購読解除（api.off("shapeAdd", fn) でも可）
+api.once("projectLoad", e =&gt; { /* 1回だけ */ });
+api.eventTypes;                         // 使えるイベント名の一覧</code></pre>
+        <table class="api-table">
+          <thead><tr><th>イベント</th><th>届くタイミング</th><th>受け取る値（<code>e.type</code> に加えて）</th></tr></thead>
+          <tbody>
+            <tr><td><code>projectNew</code></td><td>新しい作品を作った</td><td><code>width</code>, <code>height</code></td></tr>
+            <tr><td><code>projectLoad</code></td><td>作品（.mlc・サンプル）を読み込んだ</td><td><code>name</code></td></tr>
+            <tr><td><code>projectSave</code></td><td>.mlc を保存した</td><td><code>name</code></td></tr>
+            <tr><td><code>shapeAdd</code></td><td>図形が増えた</td><td><code>id</code>, <code>shape</code></td></tr>
+            <tr><td><code>shapeChange</code></td><td>図形の中身が変わった</td><td><code>id</code>, <code>shape</code>, <code>changed</code>（変わった項目名の配列）</td></tr>
+            <tr><td><code>shapeRemove</code></td><td>図形が消えた</td><td><code>id</code>, <code>shape</code>（消える直前のオブジェクト）</td></tr>
+            <tr><td><code>selectionChange</code></td><td>選択が変わった</td><td><code>selected</code>（主な選択のid）, <code>ids</code></td></tr>
+            <tr><td><code>previewStart</code> / <code>previewStop</code></td><td>キャンバスタブ（プレビュー）に入った／出た</td><td>—</td></tr>
+            <tr><td><code>exportStart</code> / <code>exportEnd</code></td><td>HTML書き出しの開始／終了</td><td><code>format</code>, <code>exportEnd</code> は <code>ok</code>（成功なら <code>name</code>、失敗なら <code>error</code>）</td></tr>
+            <tr><td><code>modEnable</code> / <code>modDisable</code></td><td>MODの有効化・無効化・アンインストール</td><td><code>id</code>, <code>reason</code>（<code>toggle</code> / <code>uninstall</code>）</td></tr>
+          </tbody>
+        </table>
+        <p>図形と選択のイベントは、描き直しのたびに前回との差分を調べて届けます（1フレームに1回まとめて判定）。Undo/Redo や他のMODによる変更も届きます。<strong>図形が非常に多い作品では、購読中はわずかに重くなります。</strong>作品の読み込み・新規作成の直後は、既存の図形を「追加」として大量に通知しません（<code>projectLoad</code> / <code>projectNew</code> だけが届きます）。</p>
+        <div class="note"><code>modEnable</code> / <code>modDisable</code> が届いた時点では、まだMODは止まっていません。実際の切り替えは次の読み込みからです。後片付けや保存はここで行えます。</div>
+      </section>
+
+      <section id="api-data">
+        <h4 class="api-cat">MODデータ</h4>
+        <h3>data — MOD専用データの保存</h3>
+        <p>MODごとの設定やデータを <code>.mlc</code> ファイルの中（<code>modData</code>）に保存・復元します。</p>
+        <pre><code>api.data.set("my_mod", "settings", { grid: 20, theme: "dark" });
+api.data.get("my_mod", "settings");            // → { grid: 20, theme: "dark" }
+api.data.get("my_mod", "nothing", 5);          // → 5（無いときの既定値）
+api.data.get("my_mod");                         // → そのMODのデータ全部
+
+// データ形式を変えたとき: 「今の形式のバージョン」と、古いデータを新しくする関数を登録
+api.data.registerMigration("my_mod", {
+  version: 2,
+  migrate(data, fromVersion) { return { ...data, grid: data.gridSize ?? 20 }; }
+});</code></pre>
+        <table class="api-table">
+          <thead><tr><th>メソッド</th><th>説明</th></tr></thead>
+          <tbody>
+            <tr><td><code>set(modId, key, value)</code> / <code>setAll(modId, obj)</code></td><td>保存する。値は JSON にできるものだけ（関数は <code>TypeError</code>）。MODごとの上限は 1MB（超えると <code>RangeError</code>。失敗しても何も変わらない）</td></tr>
+            <tr><td><code>get(modId, key?, fallback?)</code></td><td>取り出す。返ってくるのはコピーなので、書き換えても保存内容は変わらない</td></tr>
+            <tr><td><code>remove(modId, key)</code> / <code>clear(modId)</code> / <code>has(modId, key?)</code> / <code>list()</code></td><td>削除・確認・データのあるMOD一覧</td></tr>
+            <tr><td><code>registerMigration(modId, {version, migrate})</code></td><td>今のデータ形式のバージョン（1以上の整数）と移行関数。保存済みデータのほうが古ければすぐ <code>migrate(data, fromVersion)</code> を呼ぶ。失敗しても元のデータは残る</td></tr>
+            <tr><td><code>getVersion(modId)</code> / <code>status(modId)</code></td><td><code>status</code> は <code>ok</code> / <code>needsMigration</code> / <code>newer</code>（このMODより新しい形式） / <code>missingMod</code>（MODが入っていない） / <code>none</code></td></tr>
+            <tr><td><code>getMissingMods()</code></td><td>この作品が必要とするのに、いま入っていないMODのid</td></tr>
+          </tbody>
+        </table>
+        <p>MODが入っていない環境で開いても、データは捨てずに持ち続け、保存し直すとそのまま残ります。データを預けたMODは「必要なMOD」として扱われ、無い環境で開くと警告が出ます。<code>modData</code> を持たない古いファイルも、そのまま開けます。壊れた項目は無視されます。新規作成すると空になります。</p>
+        <div class="note">MODデータは <strong>Undo/Redo の対象外</strong>です（図形とは別に保存されます）。<code>set</code> すると「未保存」になります。</div>
+      </section>
+
+      <section id="api-scene">
+        <h4 class="api-cat">図形・レイヤー操作</h4>
+        <h3>scene — 図形・レイヤーの一括操作</h3>
+        <p>検索・一括更新・複製・グループ化・レイヤー移動と、複数の操作を <strong>1回のUndo</strong> にまとめる <code>transaction()</code> です。<code>targets</code> には、図形オブジェクト・図形のid・それらの配列・判定関数 <code>(shape) =&gt; boolean</code> を渡せます。どの操作も1回のUndoになります（<code>transaction</code> の中で呼べば外側の1回にまとまります）。</p>
+        <pre><code>const s = api.scene;
+s.transaction(() =&gt; {                           // まとめて1回のUndo。途中で例外が出ると全部元に戻る
+  const boxes = s.find({ type: "rect", nameIncludes: "box" });
+  s.update(boxes, shape =&gt; ({ color: "#ff0000" }));
+  const copies = s.duplicate(boxes, { dx: 100, dy: 0 });
+  s.group(copies);
+}, "ボックスを複製");</code></pre>
+        <table class="api-table">
+          <thead><tr><th>メソッド</th><th>説明</th></tr></thead>
+          <tbody>
+            <tr><td><code>find(query)</code> / <code>get(idOrShape)</code></td><td><code>query</code>: <code>type</code>, <code>types[]</code>, <code>name</code>（文字列/RegExp）, <code>nameIncludes</code>, <code>layerId</code>, <code>groupId</code>, <code>modId</code>, <code>engine</code>, <code>hidden</code>, <code>selected</code>, <code>where(fn)</code></td></tr>
+            <tr><td><code>add(shape または配列)</code></td><td>図形を追加し、追加した図形の配列を返す（既定値は <code>addShape</code> と同じ）</td></tr>
+            <tr><td><code>update(targets, patch または (shape)=&gt;patch)</code></td><td>一括更新</td></tr>
+            <tr><td><code>remove(targets)</code> / <code>move(targets, dx, dy)</code></td><td>削除（件数を返す）/ 移動（図形の種類ごとの座標は本体が扱う）</td></tr>
+            <tr><td><code>duplicate(targets, {dx, dy, layerId})</code></td><td>複製（既定は右下に16px）。同じグループだった図形は新しい1つのグループになる</td></tr>
+            <tr><td><code>group(targets)</code> / <code>ungroup(targets または groupId)</code> / <code>getGroupMembers(groupId)</code></td><td>2個以上でグループ化（<code>groupId</code> を返す）/ 解除 / 一覧</td></tr>
+            <tr><td><code>getSelection()</code> / <code>select(targets)</code></td><td>選択の取得・変更</td></tr>
+            <tr><td><code>moveToLayer(targets, layerId)</code></td><td>図形を別のレイヤーへ（フォルダは不可）</td></tr>
+            <tr><td><code>updateLayer(layerId, patch)</code></td><td><code>name</code>, <code>color</code>, <code>visible</code>, <code>locked</code>, <code>opacity</code>, <code>blendMode</code>, <code>collapsed</code> だけ変えられる</td></tr>
+            <tr><td><code>moveLayer(layerId, {to, parentId})</code></td><td>並び順（0 = いちばん下）とフォルダへの出し入れ（<code>parentId: null</code> で外へ。自分の中には入れない）</td></tr>
+            <tr><td><code>transaction(fn, label?)</code></td><td>同期処理を1回のUndoにまとめる。<code>fn</code> が例外を投げたら図形も履歴も元に戻す。何も変わらなければ履歴に積まない。Promise は待たない</td></tr>
+          </tbody>
+        </table>
       </section>
 
       <section id="api-physics">

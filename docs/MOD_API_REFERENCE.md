@@ -407,6 +407,104 @@ api.physics.on('collision', e => console.log(e.id, e.detail.speed), { target: sh
 
 ---
 
+## on / off / once — ライフサイクルイベント
+
+本体の出来事を MOD から購読できます。購読者がいなければ本体の処理は増えません。ハンドラーで例外が出ても、
+他のハンドラーや本体には影響しません（コンソールに出ます）。
+
+```js
+const off = api.on("shapeAdd", e => console.log("追加", e.id, e.shape));
+off();                                  // 購読解除（api.off("shapeAdd", fn) でも可）
+api.once("projectLoad", e => { /* 1回だけ */ });
+api.eventTypes;                         // 使えるイベント名の一覧
+```
+
+| イベント | 届くタイミング | 受け取る値（`e.type` に加えて） |
+|---|---|---|
+| `projectNew` | 新しい作品を作った | `width`, `height` |
+| `projectLoad` | 作品（.mlc・サンプル）を読み込んだ | `name` |
+| `projectSave` | .mlc を保存した | `name` |
+| `shapeAdd` | 図形が増えた | `id`, `shape` |
+| `shapeChange` | 図形の中身が変わった | `id`, `shape`, `changed`（変わった項目名の配列） |
+| `shapeRemove` | 図形が消えた | `id`, `shape`（消える直前のオブジェクト） |
+| `selectionChange` | 選択が変わった | `selected`（主な選択のid）, `ids` |
+| `previewStart` / `previewStop` | キャンバスタブ（プレビュー）に入った／出た | — |
+| `exportStart` / `exportEnd` | HTML書き出しの開始／終了 | `format`, `exportEnd` は `ok`（成功なら `name`、失敗なら `error`） |
+| `modEnable` / `modDisable` | MODの有効化・無効化・アンインストール | `id`, `reason`（`toggle` / `uninstall`） |
+
+- 図形と選択のイベントは、描き直しのたびに前回との差分を調べて届けます（1フレームに1回まとめて判定）。
+  Undo/Redo や他のMODによる変更も届きます。**図形が非常に多い作品では、購読中はわずかに重くなります。**
+- 作品の読み込み・新規作成の直後は、既存の図形を「追加」として大量に通知しません（`projectLoad` / `projectNew` だけが届きます）。
+- `modEnable` / `modDisable` が届いた時点では、まだMODは止まっていません。実際の切り替えは次の読み込みからです。
+  後片付けや保存はここで行えます。
+
+---
+
+## data — MOD専用データの保存
+
+MODごとの設定やデータを `.mlc` ファイルの中（`modData`）に保存・復元します。
+
+```js
+api.data.set("my_mod", "settings", { grid: 20, theme: "dark" });
+api.data.get("my_mod", "settings");            // → { grid: 20, theme: "dark" }
+api.data.get("my_mod", "nothing", 5);          // → 5（無いときの既定値）
+api.data.get("my_mod");                         // → そのMODのデータ全部
+
+// データ形式を変えたとき: 「今の形式のバージョン」と、古いデータを新しくする関数を登録
+api.data.registerMigration("my_mod", {
+  version: 2,
+  migrate(data, fromVersion) { return { ...data, grid: data.gridSize ?? 20 }; }
+});
+```
+
+| メソッド | 説明 |
+|---|---|
+| `set(modId, key, value)` / `setAll(modId, obj)` | 保存する。値は JSON にできるものだけ（関数は `TypeError`）。MODごとの上限は 1MB（超えると `RangeError`。失敗しても何も変わらない） |
+| `get(modId, key?, fallback?)` | 取り出す。返ってくるのはコピーなので、書き換えても保存内容は変わらない |
+| `remove(modId, key)` / `clear(modId)` / `has(modId, key?)` / `list()` | 削除・確認・データのあるMOD一覧 |
+| `registerMigration(modId, {version, migrate})` | 今のデータ形式のバージョン（1以上の整数）と移行関数。保存済みデータのほうが古ければすぐ `migrate(data, fromVersion)` を呼ぶ。失敗しても元のデータは残る |
+| `getVersion(modId)` / `status(modId)` | `status` は `ok` / `needsMigration` / `newer`（このMODより新しい形式） / `missingMod`（MODが入っていない） / `none` |
+| `getMissingMods()` | この作品が必要とするのに、いま入っていないMODのid |
+
+- MODが入っていない環境で開いても、データは捨てずに持ち続け、保存し直すとそのまま残ります。
+  データを預けたMODは「必要なMOD」として扱われ、無い環境で開くと警告が出ます。
+- `modData` を持たない古いファイルも、そのまま開けます。壊れた項目は無視されます。新規作成すると空になります。
+- **Undo/Redo の対象外**です（図形とは別に保存されます）。`set` すると「未保存」になります。
+
+---
+
+## scene — 図形・レイヤーの一括操作
+
+検索・一括更新・複製・グループ化・レイヤー移動と、複数の操作を **1回のUndo** にまとめる `transaction()` です。
+`targets` には、図形オブジェクト・図形のid・それらの配列・判定関数 `(shape) => boolean` を渡せます。
+どの操作も1回のUndoになります（`transaction` の中で呼べば外側の1回にまとまります）。
+
+```js
+const s = api.scene;
+s.transaction(() => {                           // まとめて1回のUndo。途中で例外が出ると全部元に戻る
+  const boxes = s.find({ type: "rect", nameIncludes: "box" });
+  s.update(boxes, shape => ({ color: "#ff0000" }));
+  const copies = s.duplicate(boxes, { dx: 100, dy: 0 });
+  s.group(copies);
+}, "ボックスを複製");
+```
+
+| メソッド | 説明 |
+|---|---|
+| `find(query)` / `get(idOrShape)` | `query`: `type`, `types[]`, `name`（文字列/RegExp）, `nameIncludes`, `layerId`, `groupId`, `modId`, `engine`, `hidden`, `selected`, `where(fn)` |
+| `add(shape または配列)` | 図形を追加し、追加した図形の配列を返す（既定値は `addShape` と同じ） |
+| `update(targets, patch または (shape)=>patch)` | 一括更新 |
+| `remove(targets)` / `move(targets, dx, dy)` | 削除（件数を返す）/ 移動（図形の種類ごとの座標は本体が扱う） |
+| `duplicate(targets, {dx, dy, layerId})` | 複製（既定は右下に16px）。同じグループだった図形は新しい1つのグループになる |
+| `group(targets)` / `ungroup(targets または groupId)` / `getGroupMembers(groupId)` | 2個以上でグループ化（`groupId` を返す）/ 解除 / 一覧 |
+| `getSelection()` / `select(targets)` | 選択の取得・変更 |
+| `moveToLayer(targets, layerId)` | 図形を別のレイヤーへ（フォルダは不可） |
+| `updateLayer(layerId, patch)` | `name`, `color`, `visible`, `locked`, `opacity`, `blendMode`, `collapsed` だけ変えられる |
+| `moveLayer(layerId, {to, parentId})` | 並び順（0 = いちばん下）とフォルダへの出し入れ（`parentId: null` で外へ。自分の中には入れない） |
+| `transaction(fn, label?)` | 同期処理を1回のUndoにまとめる。`fn` が例外を投げたら図形も履歴も元に戻す。何も変わらなければ履歴に積まない。Promise は待たない |
+
+---
+
 ## ユーティリティ
 
 ```js

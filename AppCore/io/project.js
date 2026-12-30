@@ -21,7 +21,9 @@ function serializeProject() {
     // interactions はそこから再生成される導出データ（読み込みを速くするための控え）。
     blockly: typeof serializeBlocklyState === 'function' ? serializeBlocklyState() : null,
     interactions: (interactions || []).map(r => ({ ...r })),
-    mods: getUsedMods()
+    mods: getUsedMods(),
+    // MOD専用データ（無ければ項目ごと出さない。古いファイルと同じ形のまま）
+    ...(typeof mlcModDataExport === 'function' && mlcModDataExport() ? { modData: mlcModDataExport() } : {})
   };
 }
 
@@ -32,6 +34,8 @@ function getUsedMods() {
     if (s.modId) ids.add(s.modId);
     if (s.brushModId) ids.add(s.brushModId);
   });
+  // データを預けているMODも「必要なMOD」に数える（無い環境で開いたときに知らせるため）
+  if (typeof mlcModDataIds === 'function') mlcModDataIds().forEach(id => ids.add(id));
 
   return [...ids];
 }
@@ -121,6 +125,7 @@ function _captureProjectState() {
     shapes: shapes.slice(), layers: layers.slice(), activeLayerId,
     interactions: interactions.slice(), color, canvasBg, docW, docH, pageSnap,
     blockly: typeof serializeBlocklyState === 'function' ? serializeBlocklyState() : null,
+    modData: typeof mlcModDataExport === 'function' ? mlcModDataExport() : undefined,
     name: document.getElementById('proj-name')?.textContent,
     undo: undoStack.slice(), redo: redoStack.slice(), dirty: _mlcDirty
   };
@@ -134,6 +139,7 @@ function _restoreProjectState(st) {
   undoStack.length = 0; undoStack.push(...st.undo);
   redoStack.length = 0; redoStack.push(...st.redo);
   selected = null; multiSelected = [];
+  if (typeof mlcModDataImport === 'function') mlcModDataImport(st.modData);
   if (typeof restoreBlocklyState === 'function') restoreBlocklyState(st.blockly, { clearWhenEmpty: true });
   const pn = document.getElementById('proj-name');
   if (pn && st.name) pn.textContent = st.name;
@@ -158,11 +164,13 @@ function deserializeProject(data) {
   }
   undoStack.length = 0; redoStack.length = 0;
   markClean();
+  if (typeof mlcModEmit === 'function') mlcModEmit('projectLoad', { name: _projectFileName() });
   return true;
 }
 
 function _applyProjectData(data) {
   checkRequiredMods(data.mods || []);
+  if (typeof mlcModDataImport === 'function') mlcModDataImport(data.modData);
 
   // レイヤー復元（旧形式は layer-1 に統合）
   if (data.layers && data.layers.length > 0) {
@@ -250,6 +258,7 @@ function saveProject() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   if (typeof closeFileMenu === 'function') closeFileMenu();
   markClean();
+  if (typeof mlcModEmit === 'function') mlcModEmit('projectSave', { name });
   toast('ti-device-floppy', name + '.mlc を保存しました');
 }
 
@@ -338,9 +347,11 @@ function _createNewProject(w, h) {
   document.getElementById('proj-name').textContent = '無題.mlc';
   if (typeof resizeCanvas === 'function') resizeCanvas();
   if (typeof mpFitToWrap === 'function') mpFitToWrap({ silent: true });
+  if (typeof mlcModDataImport === 'function') mlcModDataImport(null);
   syncAll();
   _mlcLoading = false;
   markClean();
+  if (typeof mlcModEmit === 'function') mlcModEmit('projectNew', { width: w, height: h });
   toast('ti-file-plus', '新しいプロジェクトを作りました');
 }
 

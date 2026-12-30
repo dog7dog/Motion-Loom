@@ -178,7 +178,9 @@ function setInteractionPreviewActive(on) {
   if (on && !_interactionPreviewActive && typeof regenerateInteractionsFromBlockly === 'function') {
     regenerateInteractionsFromBlockly();
   }
+  const _wasPreview = _interactionPreviewActive;
   _interactionPreviewActive = !!on;
+  if (typeof mlcModEmit === 'function' && _wasPreview !== _interactionPreviewActive) mlcModEmit(_interactionPreviewActive ? 'previewStart' : 'previewStop', {});
 
   if (!_interactionPreviewActive) {
     _lastAppliedSig = null;

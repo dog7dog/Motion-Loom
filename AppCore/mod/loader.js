@@ -325,6 +325,7 @@ async function installGeneratedMod({ id, name, description, author, mainJs, styl
 
 async function uninstallZipMod(id) {
   try {
+    if (typeof mlcModEmit === 'function') mlcModEmit('modDisable', { id, reason: 'uninstall' });
     _revokeBlobUrls(id);
     const idx = LoadedZipMods.findIndex(m => m.id === id);
     if (idx !== -1) LoadedZipMods.splice(idx, 1);
@@ -353,6 +354,8 @@ function setModEnabled(id, enabled) {
   const set = new Set(_disabledModIds());
   if (enabled) set.delete(id); else set.add(id);
   try { localStorage.setItem('wamDisabledMods', JSON.stringify([...set])); } catch (e) {}
+  // 実際に止まる/動き出すのは次の読み込みから。MOD側はここで後片付けや保存を行える
+  if (typeof mlcModEmit === 'function') mlcModEmit(enabled ? 'modEnable' : 'modDisable', { id, reason: 'toggle' });
 }
 const _SAFE_MODS = /[?&]nomods=1(&|$)/.test(location.search);
 
