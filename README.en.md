@@ -226,12 +226,12 @@ only when multiple blocks compete for the same property.
 
 Load the [material experiment](examples/material-lab.mlc) with "File → Open (ファイル → 開く)" and switch to "Canvas (キャンバス)": five balls fall from the same height. To try again, press replay on the playback bar.
 
-1. In Design, select a rectangle or circle/ellipse and open "Materials and Physics (素材と物理演算)" in the properties.
+1. In Design, select a rectangle, circle/ellipse, triangle, polygon, line, text or a group and open "Materials and Physics (素材と物理演算)" in the properties.
 2. Choose one of rubber, metal, wood, ice, stone, or glass. "Regenerate (再生成)" changes the pattern; the same seed value reproduces a pattern. "Original fill (元の塗り)" removes the pattern.
 3. Set balls to "Falls (落下する)" and the floor to "Fixed (scaffold) (固定する（足場）)". Choose "None (なし)" to change only the appearance. Bounce, friction, and density are relative values for visual effect.
 4. After "Apply (適用)", play it on the canvas. The original position and settings are saved in the .mlc. If there are moving bodies, Matter.js 0.20.0 (MIT; license inside AppCore/vendor/matter-0.20.0.js) is bundled into the HTML.
 
-The physics area is the four edges of the page. Shapes inside groups and screen-fixed shapes are excluded. Rounded rectangles are approximated as rectangles and ellipses as polygons for collisions. Visual moves and transforms made with Blockly are not reflected in collision detection. Physics supports pause, play, and replay, but does not support jumping in time with the playback-position slider.
+The physics area is the four edges of the page. Screen-fixed shapes are excluded. Triangles, polygons, lines and text collide with their real shape (a line is a thin rectangle), and a group moves as one body whose collision shape is the convex hull of its members (concave parts are filled in). Rounded rectangles are approximated as rectangles and ellipses as polygons for collisions. Visual moves and transforms made with Blockly are not reflected in collision detection. Physics supports pause, play, and replay, but does not support jumping in time with the playback-position slider.
 
 To run the tests, after preparing dependencies, run `node tests/materials.mjs chromium` (or webkit / firefox) from the repository root.
 

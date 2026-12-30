@@ -25,9 +25,15 @@
 
 // 制御構造の中でだけ意味を持つブロック（CSSでは表現できないのでJS生成側で扱う）
 //   group: ツールボックスでの置き場所（'time' = 時間、'page' = ページ操作）
+// 物理演算の対象を指すクラス名。グループ（'grp:<id>'）は 'grp-…'、図形は 'el-…'
+function mlcPhysCls(id) {
+  const raw = String(id || '');
+  return raw.startsWith('grp:') ? 'grp-' + safeCssIdent(raw.slice(4)) : 'el-' + safeCssIdent(raw);
+}
 function mlcPhysicsOptions() {
   const options = mlcShapeDropdownOptionsAll();
-  const ids = new Set(shapes.filter(s => !s.groupId && !s.sticky && _mirrorShapeVisible(s) && s.physics && ['circle','rect'].includes(s.type)).map(s=>String(s.id)));
+  const classes = new Set(wamBodies().map(item => item.cls));
+  const ids = new Set(options.map(([,id]) => id).filter(id => id && classes.has(mlcPhysCls(id))));
   const bodies = options.filter(([,id])=>ids.has(id));
   // Keep missing targets inert instead of silently selecting the first other body on load.
   const current = this?.wamSavedId || this?.getValue?.();

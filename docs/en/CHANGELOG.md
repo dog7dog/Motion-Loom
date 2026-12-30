@@ -9,6 +9,7 @@ Release candidate extending the MOD API to 1.4.0 (sandboxed MODs, signing, revoc
 Product version set to 1.0.0-rc.4. The `.mlc` format version is unchanged.
 
 ### Added
+- Physics now works on triangles, polygons, lines, text and groups. Bodies use the real shape (a line is a thin rectangle with its stroke width; a group is the convex hull of all its members), so they fall, stack and break. Setting physics on one member of a group applies it to the whole group, and groups appear as targets of the physics blocks. Material textures are still shown only on rectangles and circles. The save format is unchanged.
 - Added custom tabs `api.tabs` to the MOD API (`register` / `unregister` / `open` / `getActive` / `list` / `onChange` / `getContainer`), the `tabChange` event and the `tabs` permission. Sample: `mod-samples/tab_notes`.
 - MOD API hardening and additions:
   - **Sandbox MODs** (`"isolation": "sandbox"` in `mod.json`): run isolated from the app's screen, storage and network (a Worker inside an iframe). Network access is blocked by CSP and an endless loop is stopped after 5 seconds. API calls go through an allow-list and the permission check.

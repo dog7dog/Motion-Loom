@@ -18,7 +18,8 @@
     if (t == null) return '';
     if (typeof t === 'object') t = t.id;
     t = String(t);
-    return t.startsWith('el-') ? t : 'el-' + t;
+    if (t.startsWith('grp:')) return 'grp-' + safeCssIdent(t.slice(4));
+    return /^(el|grp)-/.test(t) ? t : 'el-' + t;
   };
   const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
   const run = (action, target, x, y, other) => {
@@ -26,7 +27,7 @@
     stage().wamPhysics(action, clsOf(target), num(x), num(y), other == null ? undefined : clsOf(other));
     return true;
   };
-  const publicBody = (cls, b) => { const { verts, ...rest } = b; return { id: cls.replace(/^el-/, ''), cls, ...rest, vertexCount: verts }; };
+  const publicBody = (cls, b) => { const { verts, ...rest } = b; return { id: cls.replace(/^(el|grp)-/, ''), cls, ...rest, vertexCount: verts }; };
 
   const physics = {
     // ── 状態 ─────────────────────────────────────
@@ -93,9 +94,9 @@
       const only = opts && opts.target != null ? clsOf(opts.target) : null;
       const fn = e => {
         const el = e.target;
-        const cls = el && el.classList ? [...el.classList].find(c => c.startsWith('el-')) : '';
+        const cls = el && el.classList ? [...el.classList].find(c => /^(el|grp)-/.test(c)) : '';
         if (!cls || (only && cls !== only)) return;
-        try { handler({ type, id: cls.replace(/^el-/, ''), cls, detail: e.detail || {} }); } catch (err) { console.error(err); }
+        try { handler({ type, id: cls.replace(/^(el|grp)-/, ''), cls, detail: e.detail || {} }); } catch (err) { console.error(err); }
       };
       // 非バブリングのイベントなので、ステージが作り直されても拾えるよう document でキャプチャする
       document.addEventListener(name, fn, true);

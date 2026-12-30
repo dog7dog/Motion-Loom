@@ -297,7 +297,9 @@ function wmSliderRow(name,label,min,max,step,unit,hint) {
 }
 
 function editWamMaterial() {
-  const targets=selectedGroupMembers();
+  // グループは1つの物体として動くので、メンバーの1つを選んでいてもグループ全員に設定する
+  const picked=selectedGroupMembers();
+  const targets=[...new Set(picked.flatMap(s=>s.groupId?getGroupMembers(s.groupId,true):[s]))];
   if (!targets.length) { setStatus('素材を設定する図形を選んでください'); return; }
   const source=selected && targets.includes(selected) ? selected : targets[0];
   const many=targets.length>1;
@@ -324,6 +326,7 @@ function editWamMaterial() {
           <div class="wm-row"><label for="wm-seed">シード値</label><input id="wm-seed" name="seed" type="number" min="0" max="4294967295" required title="同じ素材・同じ値なら、いつも同じ模様になります"><button type="button" id="wm-random" class="wm-mini">ランダム生成</button></div>
         </div>
       </div>
+      <p class="wm-help wm-plainonly" hidden>三角形・多角形・直線・文字・グループでは、模様は表示されません（図形の色のまま）。素材は、物理の値と壊れ方に使われます。</p>
       <div class="wm-grid" role="group" aria-label="素材の一覧"></div>
     </details>
     <details open class="wm-sec"><summary>物理特性</summary>
@@ -394,7 +397,7 @@ function editWamMaterial() {
     put('fragAmount',p0.fragAmount??100); put('fragPower',p0.fragPower??100);
     f.fragLife.value=p0.fragLife??'';
   };
-  if (targets.some(s=>s.groupId || s.sticky)) f.mode.disabled=true;
+  if (targets.some(s=>s.sticky)) f.mode.disabled=true;
 
   const material=()=>({kind:f.kind.value,seed:Number(f.seed.value)>>>0,
     color:f.color.value,scale:Number(f['scale-n'].value)||1,contrast:Number(f['contrast-n'].value)});
@@ -426,6 +429,7 @@ function editWamMaterial() {
     pv.style.background=css||source.color||wamMaterials.plain.color;
     pv.querySelector('.wm-chip').style.background=css||source.color||wamMaterials.plain.color;
     grid.querySelectorAll('.wm-card').forEach(b=>b.classList.toggle('on',b.dataset.kind===f.kind.value));
+    dlg.querySelector('.wm-plainonly').hidden=targets.every(s=>['rect','circle'].includes(s.type) && !s.groupId);
     const hasTex=f.kind.value!=='plain';
     for (const n of ['color','scale','contrast','seed']) { f[n].disabled=!hasTex; if (f[n+'-n']) f[n+'-n'].disabled=!hasTex; }
     f['wm-random'].disabled=f['wm-color-reset'].disabled=!hasTex;
@@ -437,7 +441,7 @@ function editWamMaterial() {
     // 物理が「なし」のときは、物理・破壊の欄を使えなくして理由を出す
     const note=dlg.querySelector('.wm-note');
     note.hidden=!off;
-    note.textContent=f.mode.disabled?'グループ内・画面固定中の図形は、物理演算の対象外です。':'「動き」を「落下する」か「固定する」にすると、下の設定が使えます。';
+    note.textContent=f.mode.disabled?'画面に貼り付く図形は、物理演算の対象外です。':'「動き」を「落下する」か「固定する」にすると、下の設定が使えます。';
     const physKeys=['mass','density','friction','bounce','airDrag','rotate','autoBreak','damageMode','strength','breakSpeed','durability','meter','cracks','chip','fragAmount','fragLife','fragPower'];
     for (const n of physKeys) { if (f[n]) f[n].disabled=off; if (f[n+'-n']) f[n+'-n'].disabled=off; }
     f.density.disabled=f['density-n'].disabled=off || fixed || f.mass.value!=='';
@@ -499,7 +503,7 @@ function editWamMaterial() {
           if (color && color.toLowerCase()!==wamMaterials[mat.kind].color) mat.color=color.toLowerCase();
           if (scale && scale!==1) mat.scale=Math.round(scale*100)/100;
           if (contrast!=null && contrast!==1) mat.contrast=Math.round(contrast*100)/100;
-          s.material=mat; s.fill=true;
+          s.material=mat; if (['rect','circle'].includes(s.type) && !s.groupId) s.fill=true;
         }
       }
       if (f.mode.disabled) continue;

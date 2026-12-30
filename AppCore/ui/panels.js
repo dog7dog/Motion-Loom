@@ -12,7 +12,7 @@ function syncProps() {
   props.style.display = 'block';
 
   const _many = typeof selectedGroupMembers === 'function' ? selectedGroupMembers().length : 1;
-  document.getElementById('wm-open').hidden = !selectedGroupMembers().every(s => ['rect','circle'].includes(s.type));
+  document.getElementById('wm-open').hidden = !selectedGroupMembers().every(s => ['rect','circle','triangle','polygon','line','text'].includes(s.type) || s.groupId);
   document.getElementById('pp-title').textContent = _many > 1 ? `${_many}個を選択中（変更は全部に反映）` : selected.groupId
     ? `グループ / ${selected.name || selected.type}`
     : (selected.name || selected.type);

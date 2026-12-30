@@ -1,29 +1,129 @@
 // Only immutable initial conditions are saved. Simulation never mutates the artwork.
+
+// 物理演算の対象にできる単体の図形。四角・円は従来どおりの専用の形、
+// それ以外（三角形・多角形・直線・文字）とグループは「凸包」の形で当たり判定を作る。
+const WAM_PHYSICS_TYPES = ['rect','circle','triangle','polygon','line','text'];
+
+// 図形の外形の頂点（キャンバス座標）。回転・拡縮は反映済み。
+function wamShapePoints(s) {
+  const rot = (cx, cy, deg, pts) => {
+    const a = (Number(deg) || 0) * Math.PI / 180, c = Math.cos(a), n = Math.sin(a);
+    return pts.map(([x,y]) => ({ x: cx + (x-cx)*c - (y-cy)*n, y: cy + (x-cx)*n + (y-cy)*c }));
+  };
+  const box = b => [[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]];
+  switch (s.type) {
+    case 'circle': {
+      const pts = [];
+      for (let i = 0; i < 32; i++) { const t = i*Math.PI/16; pts.push([s.cx+s.rx*Math.cos(t), s.cy+s.ry*Math.sin(t)]); }
+      return rot(s.cx, s.cy, s.rot, pts);
+    }
+    case 'triangle':
+    case 'polygon': {
+      const n = s.type === 'triangle' ? 3 : (s.sides || 6);
+      const a0 = (s.type === 'triangle' ? (s.rot||0) - 90 : (s.rot||0)) * Math.PI / 180;
+      const out = [];
+      for (let i = 0; i < n; i++) {
+        const a = a0 + i*2*Math.PI/n;
+        out.push({ x: s.cx + s.r*Math.cos(a)*(s.scaleX||1), y: s.cy + s.r*Math.sin(a)*(s.scaleY||1) });
+      }
+      return out;
+    }
+    case 'line': {
+      // 線は太さをもった細い長方形として扱う（細すぎるとすり抜けるので、最低6px）
+      const dx = s.x2-s.x1, dy = s.y2-s.y1, len = Math.hypot(dx,dy) || 1;
+      const hw = Math.max(3, (Number(s.sw)||2)/2), nx = -dy/len*hw, ny = dx/len*hw;
+      return [{x:s.x1+nx,y:s.y1+ny},{x:s.x2+nx,y:s.y2+ny},{x:s.x2-nx,y:s.y2-ny},{x:s.x1-nx,y:s.y1-ny}];
+    }
+    case 'rect': case 'text': case 'image': case 'webgl-image': {
+      const b = getBounds(s);
+      return rot(b.x + b.w/2, b.y + b.h/2, s.rot, box(b));
+    }
+    default: // ペン・ブラシ・AIコードなど: 囲む四角で代用する
+      return box(getBounds(s)).map(([x,y]) => ({x,y}));
+  }
+}
+
+// 凸包（Andrew の単調連鎖）と、面積の重心
+function wamConvexHull(points) {
+  const p = points.filter(q => Number.isFinite(q.x) && Number.isFinite(q.y)).sort((a,b) => a.x-b.x || a.y-b.y);
+  if (p.length < 3) return p;
+  const cross = (o,a,b) => (a.x-o.x)*(b.y-o.y)-(a.y-o.y)*(b.x-o.x);
+  const lo = [], up = [];
+  for (const q of p) { while (lo.length>1 && cross(lo[lo.length-2],lo[lo.length-1],q) <= 0) lo.pop(); lo.push(q); }
+  for (const q of [...p].reverse()) { while (up.length>1 && cross(up[up.length-2],up[up.length-1],q) <= 0) up.pop(); up.push(q); }
+  return lo.slice(0,-1).concat(up.slice(0,-1));
+}
+function wamCentroid(poly) {
+  let a = 0, x = 0, y = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i], q = poly[(i+1)%poly.length], c = p.x*q.y-q.x*p.y;
+    a += c; x += (p.x+q.x)*c; y += (p.y+q.y)*c;
+  }
+  return Math.abs(a) < 1e-6 ? null : { x: x/(3*a), y: y/(3*a), area: Math.abs(a)/2 };
+}
+
 function wamBodies() {
   const list = [];
-  shapes.forEach((s, i) => {
-    if (!['rect','circle'].includes(s.type) || s.groupId || s.sticky || !_mirrorShapeVisible(s)) return;
+  const unit = v => Math.max(0, Math.min(1, Number(v) || 0));
+  const num = (v, def, lo, hi) => Number.isFinite(Number(v)) && v !== '' && v != null ? Math.min(hi, Math.max(lo, Number(v))) : def;
+  // s: 設定（physics / material）を持つ図形。geo: 位置・大きさ・形（rect/circle は従来の値、その他は凸包）
+  const make = (s, cls, geo) => {
     const p = s.physics;
-    if (!['dynamic','fixed'].includes(p?.mode)) return;
-    const {x,y,w,h} = getBounds(s);
-    if (![x,y,w,h].every(Number.isFinite) || w < 1 || h < 1) return;
-    const unit = v => Math.max(0, Math.min(1, Number(v) || 0));
     const kind = Object.hasOwn(wamMaterials, s.material?.kind) ? s.material.kind : 'plain';
-    const num = (v, def, lo, hi) => Number.isFinite(Number(v)) && v !== '' && v != null ? Math.min(hi, Math.max(lo, Number(v))) : def;
-    list.push({ cls: 'el-' + safeCssIdent(s.id || ('s' + i)), x:x+w/2, y:y+h/2, w,h,
+    return { cls, ...geo,
       material:kind === 'plain' ? '' : kind, fx:{...wamMaterials[kind].fx},
       durability:Math.max(0,Math.min(10000,Number(p.durability)||0)),meter:!!p.meter,
       mass:Math.min(10000,Math.max(0,Number(p.mass)||0)),
       strength:p.damageMode==='energy'?Math.min(10000,Math.max(1,Number(p.strength)||wamStrength[kind]||100)):0,
       threshold:Math.min(5000,Math.max(0,Number(p.breakSpeed??(kind==='glass'?600:0))||0)),
-      radius:Math.max(0,Number(s.rr)||0),opacity:unit((s.opa??100)/100),
-      circle:s.type === 'circle', fixed:p.mode === 'fixed', angle:(Number(s.rot)||0)*Math.PI/180,
+      fixed:p.mode === 'fixed',
       bounce:unit(p.bounce), friction:unit(p.friction), density:Math.max(.01,unit(p.density)),
       // 追加の物理・破壊の設定。保存されていない（旧ファイル）ときは従来どおりの値になる
       airDrag:num(p.airDrag,1,0,30)/100, rotate:p.rotate !== false,
       autoBreak:p.autoBreak !== false, cracks:p.cracks !== false, chip:p.chip !== false,
       fragAmount:num(p.fragAmount,100,25,300)/100, fragPower:num(p.fragPower,100,25,300)/100,
-      fragLife:p.fragLife != null ? num(p.fragLife,0,.5,20)*1000 : 0 });
+      fragLife:p.fragLife != null ? num(p.fragLife,0,.5,20)*1000 : 0 };
+  };
+  // 凸包の形の物体の幾何。x,y は重心（Matter の position）。cx,cy は要素の左上から見た重心。
+  const hullGeo = (shapesIn, box) => {
+    const hull = wamConvexHull(shapesIn.flatMap(wamShapePoints));
+    const c = hull.length >= 3 ? wamCentroid(hull) : null;
+    if (!c || c.area < 1) return null;
+    const w = Math.max(1, Math.round(box.w)), h = Math.max(1, Math.round(box.h));
+    return { x:c.x, y:c.y, w, h, circle:false, radius:0, angle:0,
+      cx:c.x-Math.round(box.x), cy:c.y-Math.round(box.y),
+      poly:hull.map(v => ({ x:Math.round((v.x-c.x)*100)/100, y:Math.round((v.y-c.y)*100)/100 })) };
+  };
+  const drawnGroups = new Set();
+  shapes.forEach((s, i) => {
+    if (s.sticky || !_mirrorShapeVisible(s)) return;
+    if (s.groupId) {
+      // グループは1つの物体として扱う（設定は、設定を持つメンバーのものを使う）
+      if (drawnGroups.has(s.groupId)) return;
+      drawnGroups.add(s.groupId);
+      const members = getGroupMembers(s.groupId).filter(_mirrorShapeVisible);
+      const lead = members.find(m => ['dynamic','fixed'].includes(m.physics?.mode));
+      const box = getGroupBounds(s.groupId);
+      if (!lead || !box || members.some(m => m.sticky)) return;
+      const geo = hullGeo(members, box);
+      if (!geo) return;
+      list.push(make(lead, 'grp-' + safeCssIdent(s.groupId), { ...geo, group:true,
+        paint:lead.color || '#9aa4b2', opacity:1 }));
+      return;
+    }
+    if (!WAM_PHYSICS_TYPES.includes(s.type)) return;
+    const p = s.physics;
+    if (!['dynamic','fixed'].includes(p?.mode)) return;
+    const cls = 'el-' + safeCssIdent(s.id || ('s' + i));
+    const {x,y,w,h} = getBounds(s);
+    if (![x,y,w,h].every(Number.isFinite) || w < 1 || h < 1) return;
+    if (s.type === 'rect' || s.type === 'circle') {
+      list.push(make(s, cls, { x:x+w/2, y:y+h/2, w, h, circle:s.type === 'circle',
+        radius:Math.max(0,Number(s.rr)||0), opacity:unit((s.opa??100)/100), angle:(Number(s.rot)||0)*Math.PI/180 }));
+      return;
+    }
+    const geo = hullGeo([s], { x, y, w, h });
+    if (geo) list.push(make(s, cls, { ...geo, paint:s.color || '#9aa4b2', opacity:unit((s.opa??100)/100) }));
   });
   return list;
 }
@@ -38,6 +138,10 @@ function runWamPhysics(M, stage, items, paused = () => false, table = {}) {
     wall(-50,height/2,100,height), wall(width+50,height/2,100,height)
   ]);
   const bodies = new Map();
+  // 図形の見た目の要素。グループは、メンバーをまとめた外側の要素そのものに重ねる
+  const innerOf = (el,item) => item.group ? el : el.querySelector('.mlc-el-inner');
+  // 外形（重心からの座標）を、要素の左上からの座標の clip-path にする
+  const outlineClip = (outline,item) => 'polygon('+outline.map(v=>(v.x+(item.cx??item.w/2))+'px '+(v.y+(item.cy??item.h/2))+'px').join(',')+')';
   // ブロックのイベント用。要素へ CustomEvent を送る（要素が消えていても例外にしない）
   const emit = (entry,name,detail) => { try { entry.el.dispatchEvent(new CustomEvent(name,{detail:detail||{}})); } catch (e) {} };
   let held = false;       // 「物理演算を一時停止する」ブロックによる停止
@@ -55,7 +159,8 @@ function runWamPhysics(M, stage, items, paused = () => false, table = {}) {
     // 丸みが小さいうちは見た目の差が数px以内なので、従来どおり四角のまま（衝突の強さの判定を変えない）
     const corner = item.circle ? 0 : Math.min(item.radius||0, w/2, h/2);
     const rounded = corner >= 8;
-    const body = item.circle ? M.Bodies.circle(x,y,w/2,{},48)
+    const body = item.poly ? M.Body.create({position:{x,y},vertices:M.Vertices.clockwiseSort(item.poly.map(v=>({x:v.x,y:v.y})))})
+      : item.circle ? M.Bodies.circle(x,y,w/2,{},48)
       : rounded ? M.Bodies.rectangle(x,y,w,h,{chamfer:{radius:corner,quality:Math.min(8,Math.max(2,Math.round(corner/6)))}})
       : M.Bodies.rectangle(x,y,w,h);
     if (item.circle && h !== w) M.Body.scale(body,1,h/w);
@@ -72,6 +177,8 @@ function runWamPhysics(M, stage, items, paused = () => false, table = {}) {
     const inertiaPerMass = body.inertia/body.mass; // 回転のロックを解くときに戻す値
     if (!item.rotate) M.Body.setInertia(body,Infinity);
     if (fixed) setFixed(body,item,true);
+    // 重心が要素の中心とずれる形（三角形など）は、回転の中心を重心に合わせる
+    if (item.poly) el.style.transformOrigin = item.cx+'px '+item.cy+'px';
     M.Composite.add(engine.world,body);
     const entry = {el,body,item,inertiaPerMass,rotate0:item.rotate,health:item.durability,shardDensity,threshold:item.threshold,strength:item.strength};
     thinnest = Math.min(thinnest, w, h);
@@ -79,7 +186,7 @@ function runWamPhysics(M, stage, items, paused = () => false, table = {}) {
     entry.massDyn = dynMass;
     entry.base = {bounce,friction,density:item.density,mass:item.mass,durability:item.durability,
       strength:item.strength,threshold:item.threshold,fx:item.fx,material:item.material,
-      background:el.querySelector('.mlc-el-inner')?.style.background||''};
+      background:item.poly?'':(el.querySelector('.mlc-el-inner')?.style.background||'')};
     bodies.set(item.cls,entry);
     showHealth(entry);
     if (!fixed) rendered.add(entry);
@@ -130,13 +237,15 @@ function runWamPhysics(M, stage, items, paused = () => false, table = {}) {
       svg.setAttribute('aria-hidden','true');
       svg.classList.add('wam-cracks');
       svg.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden;border-radius:inherit';
-      const inner=el.querySelector('.mlc-el-inner');
-      inner.style.position='relative';
+      const inner=innerOf(el,item);
+      if (!item.group) inner.style.position='relative';
+      // 三角形などは、ひびが図形の外へはみ出さないよう外形で切り抜く
+      if (item.poly) svg.style.clipPath=outlineClip(entry.outline||item.poly,item);
       inner.append(svg);
       entry.cracks=svg;
     }
     const n=entry.cracks.childElementCount;
-    const x=w/2+hit.x*.96,y=h/2+hit.y*.96;
+    const x=(item.cx??w/2)+hit.x*.96,y=(item.cy??h/2)+hit.y*.96;
     const radius=Math.hypot(w,h)*(.25+n*.08);
     const rnd=Math.random;
     let d='';
@@ -478,8 +587,9 @@ function runWamPhysics(M, stage, items, paused = () => false, table = {}) {
     M.Bounds.update(body.bounds,body.vertices,body.velocity);
     if (!item.rotate) M.Body.setInertia(body,Infinity);
     setFixed(body,item,fixed);
-    el.querySelector('.mlc-el-inner').style.clipPath=entry.outline
-      ? 'polygon('+outline.map(v=>(v.x+item.w/2)+'px '+(v.y+item.h/2)+'px').join(',')+')' : '';
+    const clip=entry.outline ? outlineClip(outline,item) : '';
+    innerOf(el,item).style.clipPath=clip;
+    if (entry.cracks && item.poly) entry.cracks.style.clipPath=outlineClip(outline,item);
   }
 
   function chip(entry,hit,force=false) {
@@ -564,6 +674,7 @@ function runWamPhysics(M, stage, items, paused = () => false, table = {}) {
   }
 
   function shapeOutline(item) {
+    if (item.poly) return item.poly.map(v=>({x:v.x,y:v.y}));
     const {w,h}=item;
     const radius=Math.min(item.radius||0,w/2,h/2);
     const outline=[];
@@ -645,8 +756,10 @@ function runWamPhysics(M, stage, items, paused = () => false, table = {}) {
 
   function scatter(entry,impact,severity,outline) {
     const {body,el,item}=entry;
-    const paint=getComputedStyle(el.querySelector('.mlc-el-inner'));
-    const fill=paint.backgroundColor==='rgba(0, 0, 0, 0)'?paint.borderTopColor:paint.backgroundColor;
+    const paint=getComputedStyle(innerOf(el,item));
+    let fill=paint.backgroundColor==='rgba(0, 0, 0, 0)'?paint.borderTopColor:paint.backgroundColor;
+    // 三角形・文字・グループなどは背景を持たないので、図形の色で破片を塗る
+    if (item.poly && (fill==='rgba(0, 0, 0, 0)' || paint.backgroundImage==='none')) fill=item.paint||fill;
     const group=M.Body.nextGroup(true);
     for (const vertices of fractureCells(item,impact,severity,outline)) {
       if (debris.size>=160) removePiece(debris.values().next().value);
@@ -706,7 +819,7 @@ function runWamPhysics(M, stage, items, paused = () => false, table = {}) {
     body.restitution=item.bounce; body.friction=item.friction;
     applyDensityMass(entry);
     if (entry.strength>0) entry.strength=t.strength;
-    const inner=el.querySelector('.mlc-el-inner');
+    const inner=item.poly?null:el.querySelector('.mlc-el-inner'); // 模様は四角と円だけに表示する
     const css=kind==='plain' ? null : ((typeof wamTileCss==='function' && wamTileCss({kind,seed:32})) || t.css);
     if (inner) inner.style.background=css||entry.base.background;
   }
@@ -719,7 +832,7 @@ function runWamPhysics(M, stage, items, paused = () => false, table = {}) {
     body.restitution=item.bounce; body.friction=item.friction;
     applyDensityMass(entry);
     setLock(entry,'free');
-    const inner=el.querySelector('.mlc-el-inner');
+    const inner=item.poly?null:el.querySelector('.mlc-el-inner');
     if (inner) inner.style.background=base.background;
   }
   // 動き方の制限（ブロック「〇の動き方を〜にする」）。

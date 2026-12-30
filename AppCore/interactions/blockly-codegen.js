@@ -115,7 +115,7 @@ function registerMlcJsGenerators() {
       const id = block.getFieldValue('TARGET_EL');
       const global = ['gravity','pausePhysics','resumePhysics'].includes(spec.command);
       if (!id && !global) return '';
-      const args = [spec.command, id ? 'el-' + safeCssIdent(id) : ''];
+      const args = [spec.command, id ? mlcPhysCls(id) : ''];
       if (block.getField('MATERIAL')) args.push(block.getFieldValue('MATERIAL'));
       else if (block.getField('MODE')) args.push(block.getFieldValue('MODE'));
       else if (block.getField('COLOR')) args.push(Number(block.getFieldValue('X')), block.getFieldValue('COLOR'));
@@ -123,7 +123,7 @@ function registerMlcJsGenerators() {
       if (block.getField('OTHER_EL')) {
         const other = block.getFieldValue('OTHER_EL');
         if (!other || other === id) return '';
-        args.push('el-' + safeCssIdent(other));
+        args.push(mlcPhysCls(other));
       }
       return 'wamCommand?.(' + args.map(v=>JSON.stringify(v)).join(', ') + ');\n';
     });
@@ -409,7 +409,7 @@ function _mlcWrapTrigger(spec, top, body) {
     } else if (spec.trigger === 'collidepair') {
       const other = top.getFieldValue('OTHER_EL');
       if (!other) return '';
-      cond = '    if ((e.detail || {}).other !== ' + JSON.stringify('el-' + safeCssIdent(other)) + ') return;\n';
+      cond = '    if ((e.detail || {}).other !== ' + JSON.stringify(mlcPhysCls(other)) + ') return;\n';
     }
     return 'document.querySelectorAll(' + selJson + ').forEach(function (el) {\n'
       + '  var busy = false, n = 0, t0 = 0, was = false;\n'

@@ -9,7 +9,7 @@
 4. A limit and automatic stop for timers created by AI code with `setInterval` and similar are not implemented (static checks only warn).
 
 ## Physics, materials, and destruction (RC3)
-- Physics applies only to rectangles and circles (grouped shapes and sticky notes are excluded). Rectangles with a corner radius under 8px get a collision shape with unrounded corners (larger radii are approximated with chamfers).
+- Physics applies to rectangles, circles, triangles, polygons, lines, text and groups (sticky notes, pen, brush and images are excluded). Collision shapes for triangles, polygons and groups are convex, so a group's concave parts are filled in. Material textures are not shown on triangles, polygons, lines, text or groups (only the physical values and the way they break come from the material). Rectangles with a corner radius under 8px get a collision shape with unrounded corners (larger radii are approximated with chamfers).
 - **Destruction that opens holes inside, or splits an object apart from the middle, is not supported.** Only chipping of the outer edge (partial destruction) and total destruction are available.
 - **Physics cannot be rewound.** Moving the seek bar pauses physics; use "Restart (最初から)" to rebuild.
 - Newton's cradle transfers momentum imperfectly (the rightmost ball lifts, but not as high as in real life). The rope chain absorbs some of the motion.
