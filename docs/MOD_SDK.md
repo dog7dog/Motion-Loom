@@ -1,6 +1,6 @@
-# WEBAnimationMaker MOD SDK
+# Motion Loom MOD SDK
 
-WEBAnimationMaker は `window.AnimationApp` を通じて外部 MOD からキャンバス・レイヤー・
+Motion Loom は `window.AnimationApp` を通じて外部 MOD からキャンバス・レイヤー・
 コーディングタブを拡張できます。
 
 ---

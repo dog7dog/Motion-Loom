@@ -7,7 +7,7 @@
 //     ・外部ライブラリ（GSAP / Blockly / Monaco / JSZip）のバージョン
 // ══════════════════════════════════════════════════════════════
 const WAM_PRODUCT = {
-  name: 'WEBAnimationMaker',
+  name: 'Motion Loom',
   version: '1.0.0-rc.4',      // 現在のリリース候補
   finalVersion: '1.0.0',      // 正式公開予定（最終確認後に version を書き換える）
   releaseNotes: 'CHANGELOG.md'

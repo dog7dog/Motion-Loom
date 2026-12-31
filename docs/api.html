@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="WEBAnimationMakerのMOD・JavaScript API リファレンスとファイル構成ガイド">
-  <title>MOD API - WEBAnimationMaker Docs</title>
+  <meta name="description" content="Motion LoomのMOD・JavaScript API リファレンスとファイル構成ガイド">
+  <title>MOD API - Motion Loom Docs</title>
   <link rel="stylesheet" href="docs.css">
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
-      <a class="brand" href="overview.html">WEBAnimationMaker Docs</a>
+      <a class="brand" href="overview.html">Motion Loom Docs</a>
       <nav class="tabs" aria-label="ドキュメント">
         <a href="overview.html">概要</a>
         <a href="tutorial.html">チュートリアル</a>
@@ -74,11 +74,11 @@
 
     <main class="doc-content">
       <h1 class="page-title">MOD API</h1>
-      <p class="lead"><code>window.AnimationApp</code> が WEBAnimationMaker の公開APIです。MOD の <code>main.js</code> 内で <code>const api = window.AnimationApp;</code> として参照し、図形・ツール・コーディングブロック・UIなどを自由に追加できます。このページではMODのファイル構成から全APIリファレンスまでをまとめて説明します。</p>
+      <p class="lead"><code>window.AnimationApp</code> が Motion Loom の公開APIです。MOD の <code>main.js</code> 内で <code>const api = window.AnimationApp;</code> として参照し、図形・ツール・コーディングブロック・UIなどを自由に追加できます。このページではMODのファイル構成から全APIリファレンスまでをまとめて説明します。</p>
 
       <section id="mod-toha">
         <h2>MODとは</h2>
-        <p>MOD（モッド）は、WEBAnimationMaker 本体を書き換えずに機能を追加できる小さな拡張パッケージです。<code>mod.json</code>（メタデータ）と <code>main.js</code>（JavaScript）などをZIPにまとめてインストールすると、<code>window.AnimationApp</code> という共通APIを通じてエディタと連携します。</p>
+        <p>MOD（モッド）は、Motion Loom 本体を書き換えずに機能を追加できる小さな拡張パッケージです。<code>mod.json</code>（メタデータ）と <code>main.js</code>（JavaScript）などをZIPにまとめてインストールすると、<code>window.AnimationApp</code> という共通APIを通じてエディタと連携します。</p>
         <p>ZIPはブラウザの IndexedDB に保存され、次回以降の起動でも自動で読み込まれます。保存したプロジェクト（<code>.mlc</code>）に、MODが追加した図形タイプのデータも残ります。</p>
         <div class="feature-list">
           <article class="feature-item"><h3>カスタム図形</h3><p>独自の描画ロジックを持つ図形タイプを追加できます。</p></article>
@@ -104,7 +104,7 @@
         <div class="note">MOD IDに使えるのはアルファベット・数字・アンダースコアのみです。<code>mod.json</code> の <code>id</code> と <code>registerMod()</code> に渡す <code>id</code> は一致させてください。</div>
 
         <h3 id="mod-json">mod.json</h3>
-        <p>MODのメタデータと、読み込むファイルの一覧を書くマニフェストです。WEBAnimationMaker はインストール時にこのファイルを読んでMOD一覧に表示します。</p>
+        <p>MODのメタデータと、読み込むファイルの一覧を書くマニフェストです。Motion Loom はインストール時にこのファイルを読んでMOD一覧に表示します。</p>
         <pre><code>{
   "id": "my_mod",
   "name": "My MOD",
@@ -136,7 +136,7 @@
         <p>MODの実処理を書くエントリポイントです。即時関数で囲んでグローバル変数の汚染を防ぎ、まず <code>api.registerMod()</code> を呼んでシステムに存在を知らせるのが基本形です。</p>
         <pre><code>(function () {
   const api = window.AnimationApp;
-  if (!api) return;          // WEBAnimationMaker以外の環境対策
+  if (!api) return;          // Motion Loom以外の環境対策
 
   api.registerMod({
     id: "my_mod",
@@ -147,7 +147,7 @@
 
   // ここから機能を追加する（registerShapeType / registerTool / registerActionBlock など）
 })();</code></pre>
-        <div class="note"><code>if (!api) return;</code> を入れておくと、WEBAnimationMaker以外の環境で誤って読み込まれてもエラーになりません。</div>
+        <div class="note"><code>if (!api) return;</code> を入れておくと、Motion Loom以外の環境で誤って読み込まれてもエラーになりません。</div>
 
         <h3 id="loading">読み込みの仕組み</h3>
         <ol class="steps-list">
@@ -189,7 +189,7 @@
         </div>
         <div class="step">
           <div class="step-number">6</div>
-          <div><h3>ZIPにまとめてインストールする</h3><p><code>mod.json</code> と <code>main.js</code> をZIPにまとめ、WEBAnimationMakerのツールバーの「MOD」→「MODをインストール」から選びます。セキュリティ確認ダイアログで「インストール」を押すと、MOD一覧に名前が出て右パネルにボタンが追加されます。</p></div>
+          <div><h3>ZIPにまとめてインストールする</h3><p><code>mod.json</code> と <code>main.js</code> をZIPにまとめ、Motion Loomのツールバーの「MOD」→「MODをインストール」から選びます。セキュリティ確認ダイアログで「インストール」を押すと、MOD一覧に名前が出て右パネルにボタンが追加されます。</p></div>
         </div>
         <div class="note">認識されない場合は、ブラウザの開発者ツールのコンソールを確認してください。<code>mod.json</code> のJSONが壊れている、または <code>id</code>/<code>scripts</code> が抜けていると、インストール時にエラーメッセージが表示されます。</div>
       </section>
@@ -234,14 +234,14 @@
 
       <section id="api-basic">
         <h4 class="api-cat">基本</h4>
-        <p>全てのAPI呼び出しの起点になる参照です。<code>main.js</code> の一番上で取得してください。WEBAnimationMaker以外の環境（例: テスト用の素のブラウザ）では <code>undefined</code> になるため、<code>if (!api) return;</code> で防御するのが安全です。</p>
+        <p>全てのAPI呼び出しの起点になる参照です。<code>main.js</code> の一番上で取得してください。Motion Loom以外の環境（例: テスト用の素のブラウザ）では <code>undefined</code> になるため、<code>if (!api) return;</code> で防御するのが安全です。</p>
         <pre><code>const api = window.AnimationApp;</code></pre>
       </section>
 
       <section id="api-registerMod">
         <h4 class="api-cat">登録系</h4>
         <h3>registerMod(mod)</h3>
-        <p>MODをシステムに登録します。<strong>main.jsの先頭で必ず呼んでください。</strong>これを呼ぶまでWEBAnimationMakerはこのスクリプトを「MOD」として認識しません。<code>id</code>・<code>name</code>・<code>version</code>・<code>description</code> は<code>mod.json</code>の内容と一致させておくと管理が楽になります。</p>
+        <p>MODをシステムに登録します。<strong>main.jsの先頭で必ず呼んでください。</strong>これを呼ぶまでMotion Loomはこのスクリプトを「MOD」として認識しません。<code>id</code>・<code>name</code>・<code>version</code>・<code>description</code> は<code>mod.json</code>の内容と一致させておくと管理が楽になります。</p>
         <pre><code>api.registerMod({
   id: "my_mod",          // 必須。ユニークな識別子
   name: "My MOD",        // 表示名
@@ -1085,7 +1085,7 @@ cv.addEventListener("mouseup", function (e) {
     </main>
   </div>
 
-  <footer><div class="footer-inner">WEBAnimationMaker Documentation</div></footer>
+  <footer><div class="footer-inner">Motion Loom Documentation</div></footer>
 
   <script>
     // サイドバーTOCのスクロールスパイ（現在表示中のセクションをハイライト）

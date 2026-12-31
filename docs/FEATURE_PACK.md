@@ -1,4 +1,4 @@
-# WEBAnimationMaker 機能拡張パック
+# Motion Loom 機能拡張パック
 
 日本語 | [English](en/FEATURE_PACK.md)
 

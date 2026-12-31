@@ -2,7 +2,7 @@
 
 [日本語](../QUICKSTART.md) | English
 
-WEBAnimationMaker is a tool for making "moving web pages" just by placing shapes and snapping blocks together. No server is required.
+Motion Loom is a tool for making "moving web pages" just by placing shapes and snapping blocks together. No server is required.
 
 ## 1. Launch
 Open `index.html` in a browser (the latest Chrome / Edge / Firefox / Safari). On first launch, a **welcome screen** appears. If you are unsure, choose "See how to use (使い方を見る)" (an 8-step tutorial; "Show me (やってみせて)" runs it automatically, and you can close it at any time with ×).

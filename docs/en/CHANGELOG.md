@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 Release candidate extending the MOD API to 1.4.0 (sandboxed MODs, signing, revocable permissions, custom tabs, and more).
 Product version set to 1.0.0-rc.4. The `.mlc` format version is unchanged.
 
+### Changed
+- Renamed the product from "WEBAnimationMaker" to "Motion Loom" (page title, welcome screen, the AI system prompt, the default export title, and the docs). The internal `wam` prefix, localStorage keys, the `.mlc` identifier and the GitHub repository name are unchanged (saved works and settings keep working).
+
 ### Added
 - Physics now works on triangles, polygons, lines, text and groups. Bodies use the real shape (a line is a thin rectangle with its stroke width; a group is the convex hull of all its members), so they fall, stack and break. Setting physics on one member of a group applies it to the whole group, and groups appear as targets of the physics blocks. Material textures are still shown only on rectangles and circles. The save format is unchanged.
 - Added custom tabs `api.tabs` to the MOD API (`register` / `unregister` / `open` / `getActive` / `list` / `onChange` / `getContainer`), the `tabChange` event and the `tabs` permission. Sample: `mod-samples/tab_notes`.

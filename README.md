@@ -1,8 +1,8 @@
-# 🎬 WEBAnimationMaker
+# 🎬 Motion Loom
 
 日本語 | [English](README.en.md)
 
-**WEBAnimationMaker** は、ブラウザ上で動く「動きのあるWebページ」制作ツールです。
+**Motion Loom** は、ブラウザ上で動く「動きのあるWebページ」制作ツールです。
 
 図形やテキストをキャンバスに配置し、ブロックを組み立てて
 **「クリックしたら」「スクロールで見えたら」→「拡大する」「フェードする」** のような
@@ -402,7 +402,7 @@ APIキー・会話履歴・使用統計はブラウザ内（localStorage）に�
 
 ## 🔌 MODシステム
 
-WEBAnimationMakerはMODに対応しています。
+Motion LoomはMODに対応しています。
 MODはZIPファイルをローカルからインストールして使います
 （ツールバーの「MOD」→「MODをインストール」）。
 インストールしたMODはブラウザ内に保存され、次回以降も読み込まれます。
@@ -620,13 +620,13 @@ MODの開発も歓迎します。
 
 # 📄 ライセンス
 
-Copyright © 2026 WEBAnimationMaker Project.
+Copyright © 2026 Motion Loom Project.
 
 All Rights Reserved.
 
 ---
 
-# ⭐ WEBAnimationMaker
+# ⭐ Motion Loom
 
 > Design it. Trigger it. Ship it.
 >

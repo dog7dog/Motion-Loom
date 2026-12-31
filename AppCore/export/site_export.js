@@ -98,7 +98,7 @@ function buildSiteHtml() {
   let { stageCss, shapesCss, interactionCss, js, bodyHtml } = buildSiteParts();
   const dd = dedupeTextureUrls([shapesCss, bodyHtml]);
   [shapesCss, bodyHtml] = dd.parts;
-  const title = (document.getElementById('proj-name')?.textContent || 'WEBAnimationMaker').replace('.mlc', '');
+  const title = (document.getElementById('proj-name')?.textContent || 'Motion Loom').replace('.mlc', '');
 
   return '<!DOCTYPE html>\n'
     + '<html lang="ja">\n<head>\n<meta charset="UTF-8">\n'

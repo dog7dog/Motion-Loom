@@ -274,7 +274,7 @@ function loadProjectFromText(text, fallbackName) {
     return false;
   }
   try {
-    if (!_isPlainObject(json) || !_isPlainObject(json.data)) throw new Error('WEB Animation Maker のプロジェクトファイルではありません');
+    if (!_isPlainObject(json) || !_isPlainObject(json.data)) throw new Error('Motion Loom のプロジェクトファイルではありません');
     deserializeProject(json.data);
   } catch (err) {
     console.error(err);

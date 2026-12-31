@@ -2,7 +2,7 @@
 
 [日本語](../MOD_API_REFERENCE.md) | English
 
-`window.AnimationApp` is the public API of WEBAnimationMaker.  
+`window.AnimationApp` is the public API of Motion Loom.  
 Inside a MOD's `main.js`, reference it as `const api = window.AnimationApp;`.
 
 ---

@@ -1,4 +1,4 @@
-// WEBAnimationMaker MOD API 型定義（window.AnimationApp）
+// Motion Loom MOD API 型定義（window.AnimationApp）
 // 使い方: MOD のフォルダに置き、tsconfig の "include" か、ファイル先頭の
 //   /// <reference path="mod-api.d.ts" />
 // で読み込むと、エディターの補完と型チェックが効きます。

@@ -1,13 +1,13 @@
-# WEBAnimationMaker AI Framework
+# Motion Loom AI Framework
 
 [日本語](../AI_FRAMEWORK.md) | English
 
-A framework that integrates an AI chat feature into WEBAnimationMaker.
+A framework that integrates an AI chat feature into Motion Loom.
 Give instructions in natural language, and the AI generates code for the Canvas API / Three.js / the app's internal API.
 After previewing, you can apply it as a layer, turn it into a MOD, or send it to the editor.
 You can also attach a canvas screenshot and ask the AI to review it (Vision supported).
 
-> The internal system prompt (`AI_SYSTEM_PROMPT`) has been updated to the product name "WEBAnimationMaker".
+> The internal system prompt (`AI_SYSTEM_PROMPT`) has been updated to the product name "Motion Loom".
 > The `.mlc` field `app: 'Magic Paint'` is an internal identifier kept for compatibility with older files, so it is not changed.
 
 ## Safety mechanisms (`AppCore/ai/ai_guard.js`)

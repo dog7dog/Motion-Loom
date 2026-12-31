@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="MOD and JavaScript API reference and file structure guide for WEBAnimationMaker">
-  <title>MOD API - WEBAnimationMaker Docs</title>
+  <meta name="description" content="MOD and JavaScript API reference and file structure guide for Motion Loom">
+  <title>MOD API - Motion Loom Docs</title>
   <link rel="stylesheet" href="../docs.css">
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
-      <a class="brand" href="overview.html">WEBAnimationMaker Docs</a>
+      <a class="brand" href="overview.html">Motion Loom Docs</a>
       <nav class="tabs" aria-label="Documentation">
         <a href="overview.html">Overview</a>
         <a href="tutorial.html">Tutorial</a>
@@ -74,11 +74,11 @@
 
     <main class="doc-content">
       <h1 class="page-title">MOD API</h1>
-      <p class="lead"><code>window.AnimationApp</code> is the public API of WEBAnimationMaker. Reference it in your MOD's <code>main.js</code> as <code>const api = window.AnimationApp;</code> and you can freely add shapes, tools, coding blocks, UI, and more. This page covers everything from a MOD's file structure to the full API reference.</p>
+      <p class="lead"><code>window.AnimationApp</code> is the public API of Motion Loom. Reference it in your MOD's <code>main.js</code> as <code>const api = window.AnimationApp;</code> and you can freely add shapes, tools, coding blocks, UI, and more. This page covers everything from a MOD's file structure to the full API reference.</p>
 
       <section id="mod-toha">
         <h2>What is a MOD?</h2>
-        <p>A MOD is a small extension package that adds features without modifying WEBAnimationMaker itself. Bundle <code>mod.json</code> (metadata), <code>main.js</code> (JavaScript), and other files into a ZIP and install it, and it integrates with the editor through a shared API called <code>window.AnimationApp</code>.</p>
+        <p>A MOD is a small extension package that adds features without modifying Motion Loom itself. Bundle <code>mod.json</code> (metadata), <code>main.js</code> (JavaScript), and other files into a ZIP and install it, and it integrates with the editor through a shared API called <code>window.AnimationApp</code>.</p>
         <p>The ZIP is stored in the browser's IndexedDB and is loaded automatically on later launches. Data for shape types added by a MOD also remains in saved projects (<code>.mlc</code>).</p>
         <div class="feature-list">
           <article class="feature-item"><h3>Custom shapes</h3><p>Add shape types with your own drawing logic.</p></article>
@@ -104,7 +104,7 @@
         <div class="note">A MOD ID may contain only letters, digits, and underscores. The <code>id</code> in <code>mod.json</code> and the <code>id</code> passed to <code>registerMod()</code> must match.</div>
 
         <h3 id="mod-json">mod.json</h3>
-        <p>This manifest holds the MOD's metadata and the list of files to load. WEBAnimationMaker reads this file at install time and shows the MOD in the MOD list.</p>
+        <p>This manifest holds the MOD's metadata and the list of files to load. Motion Loom reads this file at install time and shows the MOD in the MOD list.</p>
         <pre><code>{
   "id": "my_mod",
   "name": "My MOD",
@@ -136,7 +136,7 @@
         <p>This is the entry point where you write the MOD's actual logic. The basic form wraps everything in an immediately invoked function to avoid polluting global variables, and first calls <code>api.registerMod()</code> to let the system know the MOD exists.</p>
         <pre><code>(function () {
   const api = window.AnimationApp;
-  if (!api) return;          // Guard for environments other than WEBAnimationMaker
+  if (!api) return;          // Guard for environments other than Motion Loom
 
   api.registerMod({
     id: "my_mod",
@@ -147,7 +147,7 @@
 
   // Add features from here (registerShapeType / registerTool / registerActionBlock, etc.)
 })();</code></pre>
-        <div class="note">With <code>if (!api) return;</code> in place, no error occurs even if the script is loaded by mistake in an environment other than WEBAnimationMaker.</div>
+        <div class="note">With <code>if (!api) return;</code> in place, no error occurs even if the script is loaded by mistake in an environment other than Motion Loom.</div>
 
         <h3 id="loading">How loading works</h3>
         <ol class="steps-list">
@@ -189,7 +189,7 @@
         </div>
         <div class="step">
           <div class="step-number">6</div>
-          <div><h3>Bundle into a ZIP and install</h3><p>Bundle <code>mod.json</code> and <code>main.js</code> into a ZIP and choose it from "MOD" &rarr; "Install MOD" in the WEBAnimationMaker toolbar. When you click "Install" in the security confirmation dialog, the name appears in the MOD list and a button is added to the right panel.</p></div>
+          <div><h3>Bundle into a ZIP and install</h3><p>Bundle <code>mod.json</code> and <code>main.js</code> into a ZIP and choose it from "MOD" &rarr; "Install MOD" in the Motion Loom toolbar. When you click "Install" in the security confirmation dialog, the name appears in the MOD list and a button is added to the right panel.</p></div>
         </div>
         <div class="note">If it is not recognized, check the browser developer tools console. If the JSON in <code>mod.json</code> is broken, or <code>id</code>/<code>scripts</code> is missing, an error message is shown at install time.</div>
       </section>
@@ -234,14 +234,14 @@
 
       <section id="api-basic">
         <h4 class="api-cat">Basics</h4>
-        <p>This is the reference that every API call starts from. Get it at the very top of <code>main.js</code>. In environments other than WEBAnimationMaker (for example a plain browser used for testing) it is <code>undefined</code>, so it is safest to guard with <code>if (!api) return;</code>.</p>
+        <p>This is the reference that every API call starts from. Get it at the very top of <code>main.js</code>. In environments other than Motion Loom (for example a plain browser used for testing) it is <code>undefined</code>, so it is safest to guard with <code>if (!api) return;</code>.</p>
         <pre><code>const api = window.AnimationApp;</code></pre>
       </section>
 
       <section id="api-registerMod">
         <h4 class="api-cat">Registration</h4>
         <h3>registerMod(mod)</h3>
-        <p>Registers the MOD with the system. <strong>Always call this at the top of main.js.</strong> Until it is called, WEBAnimationMaker does not recognize this script as a "MOD". Keeping <code>id</code>, <code>name</code>, <code>version</code>, and <code>description</code> consistent with the contents of <code>mod.json</code> makes management easier.</p>
+        <p>Registers the MOD with the system. <strong>Always call this at the top of main.js.</strong> Until it is called, Motion Loom does not recognize this script as a "MOD". Keeping <code>id</code>, <code>name</code>, <code>version</code>, and <code>description</code> consistent with the contents of <code>mod.json</code> makes management easier.</p>
         <pre><code>api.registerMod({
   id: "my_mod",          // Required. Unique identifier
   name: "My MOD",        // Display name
@@ -1085,7 +1085,7 @@ cv.addEventListener("mouseup", function (e) {
     </main>
   </div>
 
-  <footer><div class="footer-inner">WEBAnimationMaker Documentation</div></footer>
+  <footer><div class="footer-inner">Motion Loom Documentation</div></footer>
 
   <script>
     // Scroll spy for the sidebar TOC (highlights the section currently in view)

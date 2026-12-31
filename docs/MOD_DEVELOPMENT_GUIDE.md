@@ -66,7 +66,7 @@ MOD ID はアルファベット・数字・アンダースコアのみ使えま�
 ```js
 (function () {
   const api = window.AnimationApp;
-  if (!api) return;          // WEBAnimationMaker以外の環境対策
+  if (!api) return;          // Motion Loom以外の環境対策
 
   // ── 登録 ────────────────────────────────────────────────
   api.registerMod({
@@ -176,7 +176,7 @@ cd my_mod
 zip -X -r ../my_mod.zip mod.json main.js
 ```
 
-1. WEBAnimationMaker を起動します。
+1. Motion Loom を起動します。
 2. ツールバーの「MOD」（パズルのアイコン）→「MODをインストール」から、
    作った ZIP を選びます。
 3. セキュリティ確認ダイアログで「インストール」を押します。

@@ -685,7 +685,7 @@ async function aiLoadStats() {
 // ── Markdown書き出し ─────────────────────────────────────────
 function aiExportChat() {
   if (!aiHistory.length) { toast('ti-info-circle', '書き出す会話がありません'); return; }
-  let md = '# WEBAnimationMaker AI 会話ログ\n\n';
+  let md = '# Motion Loom AI 会話ログ\n\n';
   md += `- 日時: ${new Date().toLocaleString()}\n`;
   md += `- プロバイダー: ${(aiGetProviderInfo() || {}).label || aiCurrentProvider}\n\n---\n\n`;
   aiHistory.forEach(m => {

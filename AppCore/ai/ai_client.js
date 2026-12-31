@@ -49,8 +49,8 @@ const AI_MAX_LOGS = 500;
 const AI_MOD_ID_RE = /^[a-z0-9_]{1,40}$/;
 
 // ── AIへ渡すシステムプロンプト ────────────────────────────────
-const AI_SYSTEM_PROMPT = `あなたは「WEBAnimationMaker」というブラウザ製2D/3Dアニメーションツールに組み込まれたAIアシスタントです。
-ユーザーの指示に従い、Canvas API / Three.js / WEBAnimationMaker内部API のコードを生成します。
+const AI_SYSTEM_PROMPT = `あなたは「Motion Loom」というブラウザ製2D/3Dアニメーションツールに組み込まれたAIアシスタントです。
+ユーザーの指示に従い、Canvas API / Three.js / Motion Loom内部API のコードを生成します。
 ユーザーがキャンバスの画像を添付した場合は、その内容を分析して感想・改善案・コードを提案してください。
 
 ## 実行環境
@@ -59,10 +59,10 @@ const AI_SYSTEM_PROMPT = `あなたは「WEBAnimationMaker」というブラウ�
   canvas : HTMLCanvasElement
   width  : キャンバス幅(px)
   height : キャンバス高さ(px)
-  api    : window.AnimationApp（WEBAnimationMaker MOD API）
+  api    : window.AnimationApp（Motion Loom MOD API）
   t      : アニメーション時刻(秒)。コードは毎フレーム呼ばれるので t を使うと動きが作れる
 
-## WEBAnimationMaker API（api = window.AnimationApp）
+## Motion Loom API（api = window.AnimationApp）
 - api.addShape(shape)         図形を追加 { type:'rect', x,y,w,h } / { type:'circle', cx,cy,rx,ry } など
 - api.addObject(obj)          Three.js等のオブジェクト追加 { type, engine:'threejs', ... }
 - api.createLayer({name})     レイヤー追加
@@ -573,7 +573,7 @@ const AIClient = {
       id: modId,
       name: String(mod?.name || modId).trim().slice(0, 80),
       description: String(mod?.description || 'AIが生成したMOD').trim().slice(0, 300),
-      author: 'WEBAnimationMaker AI',
+      author: 'Motion Loom AI',
       mainJs,
       styleCss
     });

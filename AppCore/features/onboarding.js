@@ -122,7 +122,7 @@
         <label class="mlc-field wam-welcome-skip"><input type="checkbox" id="wam-welcome-never" checked> 次回から自動で表示しない（ヘルプ ❓ からいつでも開けます）</label>
       </div>`;
     mlcDialog({
-      title: (window.WAM_PRODUCT ? WAM_PRODUCT.name : 'WEBAnimationMaker') + ' へようこそ', html, wide: true,
+      title: (window.WAM_PRODUCT ? WAM_PRODUCT.name : 'Motion Loom') + ' へようこそ', html, wide: true,
       buttons: [{ label: 'スキップ', value: 'skip', cancel: true }],
       onOpen(overlay, finish) {
         overlay.querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', () => {

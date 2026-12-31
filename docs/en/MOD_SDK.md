@@ -1,8 +1,8 @@
-# WEBAnimationMaker MOD SDK
+# Motion Loom MOD SDK
 
 [日本語](../MOD_SDK.md) | English
 
-WEBAnimationMaker lets external MODs extend the canvas, layers, and the Coding tab
+Motion Loom lets external MODs extend the canvas, layers, and the Coding tab
 through `window.AnimationApp`.
 
 ---

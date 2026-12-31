@@ -1,6 +1,6 @@
 # MOD API Reference
 
-`window.AnimationApp` が WEBAnimationMaker の公開 API です。  
+`window.AnimationApp` が Motion Loom の公開 API です。  
 MOD の `main.js` 内で `const api = window.AnimationApp;` として参照します。
 
 ---

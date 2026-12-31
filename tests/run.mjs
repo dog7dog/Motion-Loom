@@ -1,4 +1,4 @@
-// WEB Animation Maker 回帰テスト（Playwright）
+// Motion Loom 回帰テスト（Playwright）
 //   使い方:  cd tests && npm i && npx playwright install chromium webkit firefox
 //            node run.mjs                 … 3ブラウザすべて
 //            node run.mjs chromium        … 指定したブラウザだけ

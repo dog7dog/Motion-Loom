@@ -67,7 +67,7 @@ The `level` / `enabled` fields are accepted but currently not read
 ```js
 (function () {
   const api = window.AnimationApp;
-  if (!api) return;          // Guard for environments other than WEBAnimationMaker
+  if (!api) return;          // Guard for environments other than Motion Loom
 
   // ── Registration ────────────────────────────────────────
   api.registerMod({
@@ -177,7 +177,7 @@ cd my_mod
 zip -X -r ../my_mod.zip mod.json main.js
 ```
 
-1. Launch WEBAnimationMaker.
+1. Launch Motion Loom.
 2. From "MOD" (puzzle icon) in the toolbar → "Install MOD (MODをインストール)",
    choose the ZIP you created.
 3. Click "Install (インストール)" in the security confirmation dialog.

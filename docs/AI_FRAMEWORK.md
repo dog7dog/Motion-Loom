@@ -1,13 +1,13 @@
-# WEBAnimationMaker AI Framework
+# Motion Loom AI Framework
 
 日本語 | [English](en/AI_FRAMEWORK.md)
 
-WEBAnimationMaker にAIチャット機能を統合するフレームワークです。
+Motion Loom にAIチャット機能を統合するフレームワークです。
 自然言語で指示すると、AIが Canvas API / Three.js / アプリ内部API のコードを生成し、
 プレビュー確認後にレイヤー適用・MOD化・エディタ送りができます。
 キャンバスのスクリーンショットを添付して「添削して」も可能です（Vision対応）。
 
-> 内部のシステムプロンプト（`AI_SYSTEM_PROMPT`）は製品名「WEBAnimationMaker」に更新済みです。
+> 内部のシステムプロンプト（`AI_SYSTEM_PROMPT`）は製品名「Motion Loom」に更新済みです。
 > `.mlc` の `app: 'Magic Paint'` は旧ファイルとの互換のための内部識別子なので変更しません。
 
 ## 安全装置（`AppCore/ai/ai_guard.js`）
