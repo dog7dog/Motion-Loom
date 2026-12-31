@@ -619,6 +619,8 @@ MOD development is also welcome.
 
 # 📄 License
 
+<p align="center"><a href="LICENSE"><img src="docs/images/license-mlsal-1.0.png" alt="MLSAL-1.0 — Motion Loom Source-Available License" width="420"></a></p>
+
 Copyright © 2026 Motion Loom Project.
 
 Released under the **Motion Loom Source-Available License 1.0 (MLSAL-1.0)**. See [LICENSE](LICENSE) for the full text (the English text is authoritative). In short (a summary; LICENSE is authoritative):

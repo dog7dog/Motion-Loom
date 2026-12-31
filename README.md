@@ -620,6 +620,8 @@ MODの開発も歓迎します。
 
 # 📄 ライセンス
 
+<p align="center"><a href="LICENSE"><img src="docs/images/license-mlsal-1.0.png" alt="MLSAL-1.0 — Motion Loom Source-Available License" width="420"></a></p>
+
 Copyright © 2026 Motion Loom Project.
 
 **Motion Loom Source-Available License 1.0（MLSAL-1.0）** で公開しています。全文（英語版が正本）は [LICENSE](LICENSE) を参照してください。要点は次のとおりです（要約であり、正本は LICENSE です）。
