@@ -629,7 +629,7 @@ Released under the **Motion Loom Source-Available License 1.0 (MLSAL-1.0)**. See
 
 - You may redistribute and use the source and binaries as long as you keep the copyright notice, the conditions and the disclaimer.
 - **Works and exported files** (HTML, CSS, JavaScript, images and so on) belong to their creators. The restrictions of this license do not apply to them.
-- **MODs** may be distributed under any license their authors choose. Forging signatures (ECDSA), bypassing the sandbox, and circumventing permission controls are prohibited.
+- **MODs** may be distributed under any license their authors choose. Writing and distributing MODs and MOD frameworks that use unofficial APIs, runtime hooks, function wrappers or extensions (including mixin-like ones), or compatibility patches is also allowed. Forging signatures (ECDSA), bypassing the sandbox, and circumventing permission controls are prohibited (giving a MOD more than the permissions the user granted counts as circumventing). The software does not guarantee that any of these keep working.
 - **Offering the software as a commercial or for-profit web service (SaaS) is prohibited without prior written permission.** Personal use, non-commercial hosting and non-profit mirror sites are allowed if the notices and terms stay intact.
 
 Bundled and loaded third-party libraries follow their own licenses (Matter.js is MIT, with the full text in `AppCore/vendor/matter-0.20.0.js`; GSAP, Blockly, Monaco and JSZip are loaded from a CDN).

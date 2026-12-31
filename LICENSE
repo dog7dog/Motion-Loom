@@ -18,9 +18,16 @@ modification, are permitted provided that the following conditions are met:
    creators and are not subject to the restrictions of this license.
 
 4. [MODs & Security] Third-party MODs created using the official MOD API may
-   be distributed under any license chosen by their authors. However, forging
-   cryptographic signatures (ECDSA), bypassing sandbox isolation, or
-   circumventing permission controls is strictly prohibited.
+   be distributed under any license chosen by their authors. Writing and
+   distributing MODs and MOD frameworks that use unofficial APIs, runtime
+   hooks, function wrappers or extensions (including mixin-like ones), or
+   compatibility patches is permitted, provided that they do not forge
+   cryptographic signatures (ECDSA), bypass sandbox isolation, or circumvent
+   permission controls. Giving a MOD capabilities beyond the permissions the
+   user has granted to it is circumventing permission controls. Forging
+   cryptographic signatures, bypassing sandbox isolation, and circumventing
+   permission controls are strictly prohibited. This clause does not oblige
+   the software to keep any particular API, hook or patch working.
 
 5. [Commercial SaaS Restriction] Hosting or offering this software (or a
    derivative thereof) as a commercial or for-profit web-based service (SaaS)
