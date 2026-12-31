@@ -1,0 +1,9 @@
+{
+  "id": "custom_badge",
+  "name": "動くバッジ（カスタム図形）",
+  "version": "1.0.0",
+  "description": "ふわふわ光る円形のバッジを図形として足すサンプル。プレビューにも HTML 書き出しにも出ます（registerShapeType の toHTML / css / mount）。",
+  "apiVersion": ">=1.5",
+  "permissions": ["shapes.write"],
+  "scripts": ["main.js"]
+}

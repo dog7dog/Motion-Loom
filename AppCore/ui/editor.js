@@ -850,8 +850,7 @@ function buildShapeSVGElement(s, i, origin = { x: 0, y: 0 }, opts = {}) {
     const brush = window.AnimationApp?.customBrushes?.[s.brushId];
     if (brush?.toSVG) inner = brush.toSVG(s);
   } else {
-    const renderer = window.AnimationApp?.customRenderers?.[s.type];
-    if (renderer?.toSVG) inner = renderer.toSVG(s);
+    inner = mlcCustomShapeSvg(s, i);
   }
 
   if (!inner) return '';

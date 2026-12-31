@@ -324,7 +324,7 @@
 
   // SVG 書き出し用
   toSVG(s) {
-    return `&lt;rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}"
+    return `&lt;rect x="${-s.w / 2}" y="${-s.h / 2}" width="${s.w}" height="${s.h}"
               fill="none" stroke="${s.color}" stroke-width="${s.sw || 2}"/&gt;`;
   }
 });</code></pre>
@@ -336,10 +336,13 @@
             <tr><td><code>getCenter(s)</code></td><td>任意</td><td>回転の中心などに使う中心座標を返す</td></tr>
             <tr><td><code>move(s, dx, dy)</code></td><td>任意</td><td>ドラッグ移動時に図形の座標を更新する</td></tr>
             <tr><td><code>resize(s, handle, ...)</code></td><td>任意</td><td>選択枠のハンドルドラッグでサイズ変更する</td></tr>
-            <tr><td><code>toSVG(s)</code></td><td>任意</td><td>レイヤーパネルのサムネイル表示で使われるマークアップ文字列を返す</td></tr>
+            <tr><td><code>toHTML(s, info)</code></td><td>任意</td><td>図形の中身をHTML文字列で返す（プレビュー・HTML書き出し用。枠いっぱいに広がる。動かしたいときはこれ）</td></tr>
+            <tr><td><code>toSVG(s, info)</code></td><td>任意</td><td>SVGの断片を返す（プレビュー・HTML書き出し用。座標は図形の中心が原点）</td></tr>
+            <tr><td><code>css(s, selector)</code></td><td>任意</td><td>この図形用のCSS（<code>@keyframes</code> など）を返す。書き出しにも入る</td></tr>
+            <tr><td><code>mount(el, s, info)</code></td><td>任意</td><td>要素ができたあとに1回呼ばれる。書き出しページでは<strong>この関数のソースだけ</strong>が埋め込まれる（MODの外の変数や <code>AnimationApp</code> は使えない）</td></tr>
           </tbody>
         </table>
-        <div class="note"><code>registerShapeType</code> で追加した図形は、デザインタブの自前キャンバス上でのみ <code>draw()</code> によって描画されます。HTML書き出しやキャンバスタブのDOMプレビューはこの描画関数を参照しないため、そのままでは書き出したページ上に表示されません。書き出したページでも見た目を再現したい場合は、<code>registerActionBlock</code> 等でCSS/JSとして別途表現するか、書き出し後のHTMLに手を加える必要があります。</div>
+        <div class="note">プレビューと書き出しは同じHTML/CSS/JSを使います。<code>toHTML</code> → <code>toSVG</code> の順で最初に書いてあるものが使われ、どちらも無いときは <code>draw()</code> の見た目を画像にして出します（動かない図形になります）。回転は <code>s.rot</code> をMOD側で描いてください。</div>
       </section>
 
       <section id="api-addShape">
@@ -618,7 +621,7 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["アプリの準�
         <table class="api-table">
           <thead><tr><th>項目</th><th>説明</th></tr></thead>
           <tbody>
-            <tr><td><code>apiVersion</code></td><td>必要な MOD API のバージョン範囲（<code>api.apiVersion</code>、いまは <code>1.4.0</code>）。満たさないMODは入れられず、起動時は理由つきで止まる。範囲は <code>*</code> <code>1.2</code> <code>^1.0</code> <code>~1.2</code> <code>&gt;=1.0 &lt;2</code> など</td></tr>
+            <tr><td><code>apiVersion</code></td><td>必要な MOD API のバージョン範囲（<code>api.apiVersion</code>、いまは <code>1.5.0</code>）。満たさないMODは入れられず、起動時は理由つきで止まる。範囲は <code>*</code> <code>1.2</code> <code>^1.0</code> <code>~1.2</code> <code>&gt;=1.0 &lt;2</code> など</td></tr>
             <tr><td><code>permissions</code></td><td>使う操作の宣言。<strong>書いたMODだけ</strong>、宣言のない操作が止まり（<code>ModPermissionError</code>）、idの名前空間も確認される。書かないMODは従来どおり全機能（確認はしない）</td></tr>
             <tr><td><code>isolation</code></td><td><code>"sandbox"</code> を書くと、本体から隔離された場所で動く（<code>permissions</code> が必須。<code>network</code> は使えない）。詳しくは「<a href="#api-sandbox">サンドボックスMOD</a>」</td></tr>
             <tr><td><code>updateUrl</code></td><td>更新の確認先（https）。MOD一覧の「更新を確認」で、利用者が押したときだけ問い合わせる。詳しくは「<a href="#api-distribution">配布</a>」</td></tr>

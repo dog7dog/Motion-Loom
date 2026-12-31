@@ -22,7 +22,7 @@
 // ══════════════════════════════════════════════════════════════
 (function () {
   const real = window.AnimationApp;
-  const API_VERSION = '1.4.0';
+  const API_VERSION = '1.5.0';
   real.apiVersion = API_VERSION;
 
   // ── バージョン範囲 ───────────────────────────────────────
@@ -138,15 +138,19 @@
     return { strict: m.strict, declared: m.strict ? [...m.declared] : Object.keys(PERM_LABELS), granted: m.strict || m.limit ? [...m.perms] : Object.keys(PERM_LABELS), restricted: restricted(m) && (!!m.limit) };
   }
 
-  const guard = (modId, fn, where) => function () {
-    if (rec(modId).suspended) return undefined;
-    const t0 = performance.now();
-    try {
-      const out = fn.apply(this, arguments);
-      if (out && typeof out.then === 'function') { out.then(undefined, err => report(modId, err, where + '（非同期）')); }
-      else slowCheck(modId, t0, where);
-      return out;
-    } catch (err) { report(modId, err, where); return undefined; }
+  const guard = (modId, fn, where) => {
+    const wrapped = function () {
+      if (rec(modId).suspended) return undefined;
+      const t0 = performance.now();
+      try {
+        const out = fn.apply(this, arguments);
+        if (out && typeof out.then === 'function') { out.then(undefined, err => report(modId, err, where + '（非同期）')); }
+        else slowCheck(modId, t0, where);
+        return out;
+      } catch (err) { report(modId, err, where); return undefined; }
+    };
+    wrapped.__modOrig = fn.__modOrig || fn;   // 書き出しに埋め込む関数のソースを取るため
+    return wrapped;
   };
   function slowCheck(modId, t0, where) {
     const ms = performance.now() - t0;

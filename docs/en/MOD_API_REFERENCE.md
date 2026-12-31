@@ -112,19 +112,28 @@ api.registerShapeType("my_shape", {
     s.h = Math.max(4, nh);
   },
 
-  // For SVG export (also used for the thumbnail in the layer panel)
+  // For the preview and the HTML export (the origin is the shape's center)
   toSVG(s) {
-    return `<rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}"
+    return `<rect x="${-s.w / 2}" y="${-s.h / 2}" width="${s.w}" height="${s.h}"
               fill="none" stroke="${s.color}" stroke-width="${s.sw || 2}"/>`;
   }
 });
 ```
 
-> Shapes added with `registerShapeType` are rendered by `draw()` only on the Design tab's
-> own canvas. The HTML export and the DOM preview on the Canvas tab do not use it, so
-> by default the shape will not appear on an exported page. If you want the shape to
-> look the same on the exported page, you need to express it separately as CSS/JS
-> (for example with `registerActionBlock`) or edit the exported HTML afterwards.
+> **Showing the shape in the preview and the HTML export** (both use the same HTML/CSS/JS, so they cannot drift apart).
+> The first one you provide, in this order, is used. `draw` is always required and is used on the Design tab.
+>
+> | Item | Role |
+> |---|---|
+> | `toHTML(shape, info)` | Returns the shape's content as an HTML string. It fills the box (the size from `getBounds`). Use this for anything that moves |
+> | `toSVG(shape, info)` | Returns an SVG fragment. **Coordinates have the shape's center as the origin** (`info.cx / cy / x / y / w / h` hold the center and the box) |
+> | (neither) | What `draw()` paints is turned into an **image** and shown. The shape does not move |
+> | `css(shape, selector)` | Returns CSS for this shape (`@keyframes` and so on). `selector` is `.el-<id>`. It is included in the export |
+> | `mount(el, shape, info)` | Called once after the element exists (for timers and events). `el` is the shape's outer element |
+>
+> `info` is `{ id, cls, width, height }` (`toSVG` also gets the position). `shape` is a copy, so changing it does not change the work.
+> **Only the source code of `mount` is embedded in the exported page.** Variables and functions outside the MOD, and `AnimationApp`, do not exist there, so do not use them (keep the function self-contained).
+> Rotation is up to the MOD: draw `s.rot` yourself (it does not rotate automatically).
 
 ---
 
@@ -590,7 +599,7 @@ You can write the following fields in `mod.json` (all optional; existing MODs th
 
 | Field | Description |
 |---|---|
-| `apiVersion` | The range of MOD API versions required (`api.apiVersion`, currently `1.4.0`). A MOD that does not satisfy it cannot be installed, and at startup it is stopped with a reason. Ranges can be `*`, `1.2`, `^1.0`, `~1.2`, `>=1.0 <2`, etc. |
+| `apiVersion` | The range of MOD API versions required (`api.apiVersion`, currently `1.5.0`). A MOD that does not satisfy it cannot be installed, and at startup it is stopped with a reason. Ranges can be `*`, `1.2`, `^1.0`, `~1.2`, `>=1.0 <2`, etc. |
 | `permissions` | A declaration of the operations the MOD uses. **Only for MODs that write it**, operations that are not declared are stopped (`ModPermissionError`) and id namespaces are also checked. MODs that omit it keep full access as before (no checks) |
 | `isolation` | Write `"sandbox"` to run the MOD in a place isolated from the app (`permissions` is required; `network` cannot be used). See "Sandbox MODs" |
 | `updateUrl` | Where to check for updates (https). It is queried only when the user presses "Check for updates" in the MOD list. See "Distribution" |

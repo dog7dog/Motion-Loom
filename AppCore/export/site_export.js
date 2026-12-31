@@ -61,7 +61,8 @@ function buildSiteParts() {
   const { css: interactionCss, js: interactionJs } =
     typeof generateInteractionCode === 'function' ? generateInteractionCode() : { css: '', js: '' };
   const aiCodeJs = buildAiCodeRuntimeJs();
-  const js = [wamPhysicsScript(interactionJs), interactionJs, aiCodeJs].filter(s => s && s.trim()).join('\n\n');
+  const customJs = typeof buildCustomShapeRuntimeJs === 'function' ? buildCustomShapeRuntimeJs() : '';
+  const js = [wamPhysicsScript(interactionJs), interactionJs, aiCodeJs, customJs].filter(s => s && s.trim()).join('\n\n');
 
   const stageCss =
     '#mlc-stage {\n'

@@ -324,7 +324,7 @@
 
   // For SVG export
   toSVG(s) {
-    return `&lt;rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}"
+    return `&lt;rect x="${-s.w / 2}" y="${-s.h / 2}" width="${s.w}" height="${s.h}"
               fill="none" stroke="${s.color}" stroke-width="${s.sw || 2}"/&gt;`;
   }
 });</code></pre>
@@ -336,10 +336,13 @@
             <tr><td><code>getCenter(s)</code></td><td>Optional</td><td>Returns the center coordinates used for things like the center of rotation</td></tr>
             <tr><td><code>move(s, dx, dy)</code></td><td>Optional</td><td>Updates the shape's coordinates when it is dragged</td></tr>
             <tr><td><code>resize(s, handle, ...)</code></td><td>Optional</td><td>Changes the size when a selection-frame handle is dragged</td></tr>
-            <tr><td><code>toSVG(s)</code></td><td>Optional</td><td>Returns the markup string used for the thumbnail in the layer panel</td></tr>
+            <tr><td><code>toHTML(s, info)</code></td><td>Optional</td><td>Returns the shape's content as an HTML string (for the preview and HTML export; fills the box; use this for anything that moves)</td></tr>
+            <tr><td><code>toSVG(s, info)</code></td><td>Optional</td><td>Returns an SVG fragment (for the preview and HTML export; the origin is the shape's center)</td></tr>
+            <tr><td><code>css(s, selector)</code></td><td>Optional</td><td>Returns CSS for this shape (<code>@keyframes</code> and so on); it is included in the export</td></tr>
+            <tr><td><code>mount(el, s, info)</code></td><td>Optional</td><td>Called once after the element exists. On the exported page <strong>only this function's source</strong> is embedded (variables outside the MOD and <code>AnimationApp</code> are not available)</td></tr>
           </tbody>
         </table>
-        <div class="note">Shapes added with <code>registerShapeType</code> are drawn by <code>draw()</code> only on the Design tab's own canvas. HTML export and the Canvas tab's DOM preview do not use this drawing function, so as-is they do not appear on the exported page. To reproduce the look on the exported page too, express it separately as CSS/JS with something like <code>registerActionBlock</code>, or edit the exported HTML afterward.</div>
+        <div class="note">The preview and the export use the same HTML/CSS/JS. The first of <code>toHTML</code> then <code>toSVG</code> that you provide is used; if neither exists, what <code>draw()</code> paints is shown as an image (the shape does not move). Draw rotation (<code>s.rot</code>) yourself in the MOD.</div>
       </section>
 
       <section id="api-addShape">
@@ -618,7 +621,7 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["when the app is 
         <table class="api-table">
           <thead><tr><th>Item</th><th>Description</th></tr></thead>
           <tbody>
-            <tr><td><code>apiVersion</code></td><td>The range of MOD API versions required (<code>api.apiVersion</code>, currently <code>1.4.0</code>). A MOD that does not satisfy it cannot be installed, and at startup it is stopped with a reason. Ranges can be <code>*</code> <code>1.2</code> <code>^1.0</code> <code>~1.2</code> <code>&gt;=1.0 &lt;2</code>, and so on</td></tr>
+            <tr><td><code>apiVersion</code></td><td>The range of MOD API versions required (<code>api.apiVersion</code>, currently <code>1.5.0</code>). A MOD that does not satisfy it cannot be installed, and at startup it is stopped with a reason. Ranges can be <code>*</code> <code>1.2</code> <code>^1.0</code> <code>~1.2</code> <code>&gt;=1.0 &lt;2</code>, and so on</td></tr>
             <tr><td><code>permissions</code></td><td>Declaration of the operations used. <strong>Only for MODs that include it</strong>, undeclared operations are stopped (<code>ModPermissionError</code>) and id namespaces are also checked. MODs that omit it keep all features as before (no checks)</td></tr>
             <tr><td><code>isolation</code></td><td>Write <code>"sandbox"</code> to run the MOD in a place isolated from the app (<code>permissions</code> is required; <code>network</code> cannot be used). See "<a href="#api-sandbox">Sandbox MODs</a>"</td></tr>
             <tr><td><code>updateUrl</code></td><td>Where to check for updates (https). It is queried only when the user presses "Check for updates" in the MOD list. See "<a href="#api-distribution">Distribution</a>"</td></tr>

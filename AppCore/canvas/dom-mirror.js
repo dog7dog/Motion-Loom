@@ -40,6 +40,9 @@ function buildMirrorElementHtml(s, i, origin) {
     const b = getBounds(s);
     content = '<canvas class="mlc-ai-canvas" data-ai-shape-id="' + safeCssIdent(s.id || ('s' + i))
       + '" width="' + Math.max(1, Math.round(b.w)) + '" height="' + Math.max(1, Math.round(b.h)) + '"></canvas>';
+  } else if (typeof mlcCustomShapeContent === 'function' && ['html', 'snap'].includes(mlcCustomShapeKind(s))) {
+    content = mlcCustomShapeContent(s, i);
+    if (!content) return '';
   } else if (shapeUsesInnerSvg(s)) {
     // div+CSSで表せない図形は、外側divの矩形にぴったり合わせた<svg>で描く。
     // 内側SVGにはクラスを付けない（Trigger/Actionの対象は常に外側のdiv）。
@@ -91,10 +94,10 @@ function buildMirrorStageCss() {
     if (entry.kind === 'group') {
       out.push(groupCssRules(entry.groupId));
       const origin = { x: entry.bounds.x, y: entry.bounds.y };
-      entry.members.forEach(m => out.push(shapeCssRules(m, shapes.indexOf(m), origin)));
+      entry.members.forEach(m => out.push(shapeCssRules(m, shapes.indexOf(m), origin), mlcCustomShapeCss(m, shapes.indexOf(m))));
       return;
     }
-    out.push(shapeCssRules(entry.shape, entry.index));
+    out.push(shapeCssRules(entry.shape, entry.index), mlcCustomShapeCss(entry.shape, entry.index));
   });
   out.push(buildSnapCss());
   return out.filter(Boolean).join('\n');
@@ -165,6 +168,7 @@ function syncDomMirror() {
   stage.style.background = canvasBg || '#111111';
   _mirrorStyleEl().textContent = buildMirrorStageCss();
   stage.innerHTML = buildMirrorStageHtml();
+  mlcMountCustomShapes(stage);
 
   fitMirrorZoom();
 

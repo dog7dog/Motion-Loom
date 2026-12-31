@@ -17,7 +17,10 @@
 const DOM_MIRROR_DIV_TYPES = ['rect', 'circle', 'text', 'webgl-image', 'image'];
 
 function shapeUsesInnerSvg(s) {
-  return !DOM_MIRROR_DIV_TYPES.includes(s?.type);
+  if (DOM_MIRROR_DIV_TYPES.includes(s?.type)) return false;
+  // MODのカスタム図形は、toHTML か画像（draw の結果）のときは div で出す
+  const kind = typeof mlcCustomShapeKind === 'function' ? mlcCustomShapeKind(s) : null;
+  return !(kind === 'html' || kind === 'snap');
 }
 
 // 図形1つ分のCSS宣言を { outer, inner } で返す
@@ -74,7 +77,8 @@ function shapeToCssDecl(s, origin) {
   }
 
   const rot = Number(s.rot) || 0;
-  if (rot) {
+  // カスタム図形の回転は、MOD（toHTML・draw）が自分で描く
+  if (rot && !(typeof mlcCustomRenderer === 'function' && mlcCustomRenderer(s))) {
     inner.transform = 'rotate(' + rot + 'deg)';
     inner['transform-origin'] = 'center';
   }

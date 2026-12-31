@@ -110,19 +110,28 @@ api.registerShapeType("my_shape", {
     s.h = Math.max(4, nh);
   },
 
-  // SVG 書き出し用（レイヤーパネルのサムネイル表示に使われる）
+  // プレビュー・HTML書き出し用（座標は図形の中心が原点）
   toSVG(s) {
-    return `<rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}"
+    return `<rect x="${-s.w / 2}" y="${-s.h / 2}" width="${s.w}" height="${s.h}"
               fill="none" stroke="${s.color}" stroke-width="${s.sw || 2}"/>`;
   }
 });
 ```
 
-> `registerShapeType` で追加した図形は、デザインタブの自前キャンバス上でのみ
-> `draw()` によって描画されます。HTML書き出しやキャンバスタブのDOMプレビューは
-> 参照しないため、そのままでは書き出したページ上に表示されません。書き出した
-> ページでも見た目を再現したい場合は、`registerActionBlock` 等でCSS/JSとして
-> 別途表現するか、書き出し後のHTMLに手を加える必要があります。
+> **プレビューと HTML 書き出しへの出し方**（どちらも同じ HTML/CSS/JS を使うので、見た目がズレません）。
+> 次の順に、書いてある最初のものが使われます。`draw` は常に必須で、デザインタブの画面に使われます。
+>
+> | 項目 | 役割 |
+> |---|---|
+> | `toHTML(shape, info)` | 図形の中身を HTML 文字列で返す。枠（`getBounds` の大きさ）いっぱいに広がる。動かしたいときはこれ |
+> | `toSVG(shape, info)` | SVG の断片を返す。**座標は図形の中心が原点**（`info.cx / cy / x / y / w / h` に中心と枠が入る） |
+> | （どちらも無いとき） | `draw()` で描いた見た目を**画像**にして出す。動かない図形になる |
+> | `css(shape, selector)` | この図形用の CSS を返す（`@keyframes` など）。`selector` は `.el-<id>`。書き出しにも入る |
+> | `mount(el, shape, info)` | 要素ができたあとに1回呼ばれる（タイマー・イベントで動かす用）。`el` は図形の外側の要素 |
+>
+> `info` は `{ id, cls, width, height }`（`toSVG` では位置も入ります）。`shape` は複製なので書き換えても作品は変わりません。
+> **`mount` は書き出しページに「ソースコードだけ」が埋め込まれます。** MODの外の変数・関数や `AnimationApp` は書き出し先に無いので使えません（関数の中で完結させてください）。
+> 回転は `s.rot` を MOD 側で描いてください（自動では回りません）。
 
 ---
 
@@ -587,7 +596,7 @@ api.blocks.register("mod_mymod_when", { kind: "event", parts: ["アプリの準�
 
 | 項目 | 説明 |
 |---|---|
-| `apiVersion` | 必要な MOD API のバージョン範囲（`api.apiVersion`、いまは `1.4.0`）。満たさないMODは入れられず、起動時は理由つきで止まる。範囲は `*` `1.2` `^1.0` `~1.2` `>=1.0 <2` など |
+| `apiVersion` | 必要な MOD API のバージョン範囲（`api.apiVersion`、いまは `1.5.0`）。満たさないMODは入れられず、起動時は理由つきで止まる。範囲は `*` `1.2` `^1.0` `~1.2` `>=1.0 <2` など |
 | `permissions` | 使う操作の宣言。**書いたMODだけ**、宣言のない操作が止まり（`ModPermissionError`）、idの名前空間も確認される。書かないMODは従来どおり全機能（確認はしない） |
 | `isolation` | `"sandbox"` を書くと、本体から隔離された場所で動く（`permissions` が必須。`network` は使えない）。詳しくは「サンドボックスMOD」 |
 | `updateUrl` | 更新の確認先（https）。MOD一覧の「更新を確認」で、利用者が押したときだけ問い合わせる。詳しくは「配布」 |

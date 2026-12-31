@@ -144,15 +144,31 @@ interface ModBrushSpec {
 
 type ModResizeHandle = "se" | "sw" | "ne" | "nw" | "n" | "s" | "e" | "w";
 
-/** registerShapeType の renderer（draw のみ必須） */
+/** toHTML / css / mount に渡される情報 */
+interface ModShapeInfo { id: string; cls: string; width: number; height: number; }
+interface ModShapeSvgInfo extends ModShapeInfo { x: number; y: number; w: number; h: number; cx: number; cy: number; }
+
+/**
+ * registerShapeType の renderer（draw のみ必須）。
+ * プレビュー・書き出しには toHTML → toSVG の順で最初にあるものが使われ、どちらも無いと draw() の見た目が画像で出る（動かない）。
+ */
 interface ModShapeRenderer {
   draw(ctx: CanvasRenderingContext2D, shape: ModShape): void;
   getBounds?(shape: ModShape): ModRect;
   getCenter?(shape: ModShape): ModPoint;
   move?(shape: ModShape, dx: number, dy: number): void;
   resize?(shape: ModShape, handle: ModResizeHandle, start: any, nx: number, ny: number, nw: number, nh: number): void;
-  /** SVG 書き出し・サムネイル用 */
-  toSVG?(shape: ModShape): string;
+  /** プレビュー・HTML書き出し用: 図形の中身を HTML で返す（枠いっぱいに広がる。動かすときはこれ） */
+  toHTML?(shape: ModShape, info: ModShapeInfo): string;
+  /** プレビュー・HTML書き出し用: SVG の断片を返す。座標は図形の中心が原点 */
+  toSVG?(shape: ModShape, info: ModShapeSvgInfo): string;
+  /** 図形用の CSS（@keyframes など）を返す。selector は ".el-<id>"。書き出しにも入る */
+  css?(shape: ModShape, selector: string): string;
+  /**
+   * 要素ができたあとに1回呼ばれる。書き出しページには「この関数のソースだけ」が入るので、
+   * MOD の外の変数・関数・AnimationApp は使えない（自己完結させる）。
+   */
+  mount?(el: HTMLElement, shape: ModShape, info: ModShapeInfo): void;
   [key: string]: any;
 }
 
@@ -666,7 +682,7 @@ interface ModSceneSnapshot { width: number; height: number; bg: string; fps: num
 interface AnimationAppApi {
   /** 本体のバージョン文字列 */
   readonly version: string;
-  /** MOD API のバージョン（例 "1.4.0"）。mod.json の apiVersion と照合される */
+  /** MOD API のバージョン（例 "1.5.0"）。mod.json の apiVersion と照合される */
   readonly apiVersion: string;
   /** そのMODの id（MOD 向けの窓口でのみ） */
   readonly modId: string;
