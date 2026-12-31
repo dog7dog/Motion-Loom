@@ -29,6 +29,17 @@ const MLC_JS_RUNTIME = [
   '  });',
   '}',
   'function mlcWait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }',
+  '// ループが画面を固めないための見張り。ループの1周ごとに呼ばれ、12ms以上続けて動いたら次のフレームまで譲る',
+  'var mlcGen = window.__mlcRunGen, mlcLoopT = 0;',
+  'function mlcLoopTick() { var n = performance.now(); if (!mlcLoopT) mlcLoopT = n; return n - mlcLoopT > 12; }',
+  'function mlcLoopYield() {',
+  '  return new Promise(function (r) {',
+  '    requestAnimationFrame(function () {',
+  '      mlcLoopT = performance.now();',
+  '      if (window.__mlcRunGen === mlcGen) r(); // プレビューを閉じたり作り直したら、古いループはここで止まる',
+  '    });',
+  '  });',
+  '}',
   'function mlcScrollTo(sel) {',
   '  var el = mlcQ(sel);',
   '  if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });',
@@ -440,6 +451,8 @@ function generateBlocklyProgramJs(ws) {
   if (!gen || !workspace) return '';
 
   registerMlcJsGenerators();
+  // 「くり返す」系ブロックは、1周ごとに見張りを呼ぶ（終わらない条件でもページが固まらないように）
+  gen.INFINITE_LOOP_TRAP = 'if (mlcLoopTick()) await mlcLoopYield();\n';
   gen.init(workspace);
   if (typeof mlcModBlocksBeginCodegen === 'function') mlcModBlocksBeginCodegen();
 

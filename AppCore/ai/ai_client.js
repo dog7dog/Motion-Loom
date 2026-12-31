@@ -29,8 +29,8 @@ const AI_PROVIDERS = {
   },
   claude: {
     label: 'Claude',
-    default_model: 'claude-sonnet-4-5',
-    models: ['claude-sonnet-4-5', 'claude-haiku-4-5', 'claude-opus-4-1'],
+    default_model: 'claude-sonnet-5-6',
+    models: ['claude-sonnet-5-6', 'claude-opus-5-6', 'claude-haiku-5-5', 'claude-sonnet-4-5', 'claude-haiku-4-5', 'claude-opus-4-1'],
     vision: true,
     endpoint: 'https://api.anthropic.com/v1/messages'
   },
@@ -43,38 +43,58 @@ const AI_PROVIDERS = {
   }
 };
 
-const AI_MAX_TOKENS = 4096;
+const AI_MAX_TOKENS = 8192; // シーン仕様のJSONは長くなりやすいので余裕を持たせる
 const AI_TIMEOUT_MS = 90000;
 const AI_MAX_LOGS = 500;
 const AI_MOD_ID_RE = /^[a-z0-9_]{1,40}$/;
 
 // ── AIへ渡すシステムプロンプト ────────────────────────────────
-const AI_SYSTEM_PROMPT = `あなたは「Motion Loom」というブラウザ製2D/3Dアニメーションツールに組み込まれたAIアシスタントです。
-ユーザーの指示に従い、Canvas API / Three.js / Motion Loom内部API のコードを生成します。
-ユーザーがキャンバスの画像を添付した場合は、その内容を分析して感想・改善案・コードを提案してください。
+// 基本部分（固定）。実際に送る文章は aiSystemPrompt() が、ブロック一覧や
+// 現在の作品の要約（ai_scene.js）を足して作る。
+const AI_SYSTEM_PROMPT_BASE = `あなたは「Motion Loom」に組み込まれたAIアシスタントです。
+Motion Loom は、サーバー不要でブラウザだけで動く「アニメーション付きWebページ」の制作ツールです。
+図形を置き、素材と物理演算を設定し、ブロックで動きを組み、完成したHTML（単体ファイル/ZIP）を書き出せます。
+ユーザーがキャンバスの画像を添付した場合は、その内容を分析して感想・改善案を提案してください。
 
-## 実行環境
+## できること（依頼の種類で出力の形を選ぶ）
+A. 作品をまるごと作る（図形・物理・素材・動き）→ 「作品をまるごと作る」の JSON を返す（最優先）
+B. キャンバスに描く／動かすコード → \`\`\`javascript の1ブロック
+C. ツール自体を拡張するMOD → \`\`\`javascript の1ブロック（registerMod から始める）
+迷ったら A を選びます。A で足りることを B や C にしないでください（A は安全で、元に戻せます）。
+
+## 製品の仕組み（回答の前提）
+- 画面は「デザイン」「コーディング（ブロック）」「キャンバス（プレビュー）」「テキストエディタ」のタブ。
+- 図形は rect / circle / triangle / polygon / line / text / pen など。図形を重ねたり、グループにして1つの物体にできる。
+- 物理演算（Matter.js）は、図形に physics を設定すると、キャンバスのプレビューと書き出したHTMLで動く。
+  dynamic=落ちる・ぶつかる、fixed=固定。素材（ゴム・金属・ガラス・木…）で反発・摩擦・強度・見た目が変わり、
+  耐久力を設定すると、ひび・欠け・破壊が起こる。ロープ・バネ・爆発・つかんで投げる、なども使える。
+- 動きはブロック（トリガー→アクション）で作る。クリック・ホバー・スクロール・衝突・キー入力・物理イベントなど。
+- MOD は、ブラウザ内で動く拡張。権限（permissions）を宣言し、ユーザーが許可した範囲だけ使える。
+- すべてブラウザ内で完結する。外部サーバーへの通信や保存を前提にした作り方はしない。
+
+## Canvas／MODコード（B・C）の実行環境
 生成した JavaScript は以下の引数を持つ関数の中身として実行されます。
   ctx    : CanvasRenderingContext2D（メインキャンバスの2Dコンテキスト）
   canvas : HTMLCanvasElement
-  width  : キャンバス幅(px)
-  height : キャンバス高さ(px)
+  width  : キャンバス幅(px)　height : キャンバス高さ(px)
   api    : window.AnimationApp（Motion Loom MOD API）
-  t      : アニメーション時刻(秒)。コードは毎フレーム呼ばれるので t を使うと動きが作れる
+  t      : 時刻(秒)。コードは毎フレーム呼ばれるので t を使うと動きが作れる
 
-## Motion Loom API（api = window.AnimationApp）
-- api.addShape(shape)         図形を追加 { type:'rect', x,y,w,h } / { type:'circle', cx,cy,rx,ry } など
-- api.addObject(obj)          Three.js等のオブジェクト追加 { type, engine:'threejs', ... }
-- api.createLayer({name})     レイヤー追加
-- api.getSelected()           選択中図形を取得
-- api.setSelectedPatch(patch) 選択中図形を変更
-- api.getSceneSnapshot()      シーン全体 { width, height, bg, fps, shapes } を取得
-- api.registerShapeType(type, {draw(ctx,s), getBounds(s)})  カスタム図形登録
-- api.registerBrush({id,name,icon,onStart,onMove,onEnd})    カスタムブラシ登録
-- api.registerTool({id,name,icon}) / api.registerUI({id,position,title,html,onMount})
-- api.redraw() / api.toast(icon,msg) / api.setStatus(msg)
+## MOD API（api = window.AnimationApp, API 1.5）
+- 図形: api.addShape(shape) / api.getSelected() / api.setSelectedPatch(patch) / api.getSceneSnapshot()
+- 一括操作: api.scene.find(query) / add / update / remove / duplicate / group / transaction(fn,label)（まとめて1回のUndo）
+- 物理演算: api.physics.getBody(target) / setVelocity / applyForce / setMaterial / damage / explode / on(event,fn) …（キャンバスで物理演算が動いている間だけ有効）
+- 作品に保存するデータ: api.data.set(modId, key, value) / api.data.get(modId, key, fallback)（Undo対応）
+- 画面: api.registerUI / registerTool / registerBrush / api.tabs.register（独自タブ）/ api.settings / api.dialog
+- ブロック追加: api.registerTriggerBlock / registerActionBlock
+- 独自の図形: api.registerShapeType(type, { draw(ctx,s), getBounds(s), toHTML(s,info) か toSVG(s,info)（書き出しHTMLでの見た目）, css(s,sel), mount(el,s,info) })
+- イベント: api.on('selectionChange' | 'shapeAdd' | 'tabChange' …, fn)
+- 通知: api.toast(icon,msg) / api.setStatus(msg) / api.redraw()
+- MODは先頭で api.registerMod({ id, name, version, description, permissions:[...] }) を呼ぶ。
+  permissions は必要最小限にする。名前: ui, shapes.read, shapes.write, blocks, physics, data, events, tabs, network。
+  宣言した権限のAPIだけ使える（例: api.on には events、api.addShape には shapes.write が必要）。
 
-## 図形フォーマット例
+## 図形フォーマット例（B・C用）
 rect:     { type:'rect', x, y, w, h, color:'#3B8AE6', sw:2, fill:true, opa:100 }
 circle:   { type:'circle', cx, cy, rx, ry, color, sw, fill }
 triangle: { type:'triangle', cx, cy, r, rot:0 }
@@ -82,20 +102,23 @@ polygon:  { type:'polygon', cx, cy, r, sides:6 }
 line:     { type:'line', x1, y1, x2, y2 }
 pen:      { type:'pen', pts:[{x,y},...], closed:false }
 
-## MOD生成を頼まれた場合
-main.js のコードを1つのコードブロックで出力してください。先頭で必ず
-  const api = window.AnimationApp;
-  api.registerMod({ id:"...", name:"...", version:"1.0.0", description:"..." });
-を呼び、その後に registerBrush / registerTool / registerShapeType 等を書きます。
-
 ## 回答ルール
-1. 回答は日本語で簡潔に。
-2. コードは必ず \`\`\`javascript フェンスで囲んだ1つのコードブロックにまとめる。
-3. 描画コードは ctx に直接描く（毎フレーム呼ばれる前提。requestAnimationFrame や無限ループは書かない）。
-4. fetch / XMLHttpRequest / localStorage / sessionStorage / document.cookie / eval / import は使用しない。
+1. 回答は日本語で簡潔に。作った内容は2〜4行で説明し、操作方法（「キャンバスタブで再生」など）も添える。
+2. コード／JSON のフェンスは、1回の回答に1つだけ。
+3. Canvasコードは ctx に直接描く（毎フレーム呼ばれる前提。requestAnimationFrame や無限ループは書かない）。
+4. fetch / XMLHttpRequest / localStorage / sessionStorage / document.cookie / eval / import / WebSocket は使用しない。
 5. DOM操作は避け、描画は ctx / api 経由で行う（MOD生成時のUI登録は除く）。
 6. ユーザーから「シーン情報」「選択図形」のJSONが渡された場合は、それを踏まえて座標や色を決める。
+7. できないこと・確信がないことは、できると言わずに正直に伝える。
 `;
+
+// 送信直前に作るプロンプト（基本 + 現在の作品 + シーン仕様とブロック一覧）
+function aiSystemPrompt() {
+  let extra = '';
+  try { if (typeof aiLiveContextText === 'function') extra += aiLiveContextText(); } catch (e) { /* 無くても続行 */ }
+  try { if (typeof aiSceneDocText === 'function') extra += aiSceneDocText(); } catch (e) { console.warn('[AI] シーン仕様の説明を作れませんでした', e); }
+  return AI_SYSTEM_PROMPT_BASE + extra;
+}
 
 // ══════════════════════════════════════════════════════════════
 // localStorage（キー / 会話 / ログ）
@@ -195,7 +218,7 @@ function _aiExtractError(parsed) {
 // プロバイダー別の呼び出し（ai_api.py の call_* と同じ組み立て）
 // ══════════════════════════════════════════════════════════════
 function _aiOpenAiMessages(messages) {
-  const out = [{ role: 'system', content: AI_SYSTEM_PROMPT }];
+  const out = [{ role: 'system', content: aiSystemPrompt() }];
   (messages || []).forEach(m => {
     const images = m.images || [];
     if (images.length && m.role === 'user') {
@@ -245,7 +268,7 @@ async function _aiCallGemini(apiKey, model, messages, temperature) {
 
   // キーはURLに載せず、ヘッダで送る（履歴やRefererに残らないように）
   const { status, data } = await _aiPostJson(url, {
-    system_instruction: { parts: [{ text: AI_SYSTEM_PROMPT }] },
+    system_instruction: { parts: [{ text: aiSystemPrompt() }] },
     contents,
     generationConfig
   }, { 'x-goog-api-key': apiKey });
@@ -271,7 +294,7 @@ async function _aiCallClaude(apiKey, model, messages, temperature) {
     return { role: m.role, content: m.content };
   });
 
-  const payload = { model, max_tokens: AI_MAX_TOKENS, system: AI_SYSTEM_PROMPT, messages: msgs };
+  const payload = { model, max_tokens: AI_MAX_TOKENS, system: aiSystemPrompt(), messages: msgs };
   if (temperature != null) payload.temperature = Math.min(Math.max(temperature, 0), 1);
 
   const { status, data } = await _aiPostJson(AI_PROVIDERS.claude.endpoint, payload, {

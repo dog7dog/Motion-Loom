@@ -54,6 +54,7 @@ let _interactionWinListeners = [];
 let _interactionTimers = [];
 
 function _teardownGeneratedJs() {
+  window.__mlcRunGen = (window.__mlcRunGen || 0) + 1; // 動き続けているループを止める
   _interactionDocListeners.forEach(([type, fn]) => document.removeEventListener(type, fn));
   _interactionDocListeners = [];
   _interactionObservers.forEach(io => { try { io.disconnect(); } catch (e) { /* noop */ } });

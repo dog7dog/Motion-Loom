@@ -436,7 +436,74 @@ function aiLogAssistant(content, meta, canRegenerate) {
   log.scrollTop = log.scrollHeight;
 }
 
+// 作品の仕様（JSON）。適用ボタンと、エラーをAIへ返して直してもらうボタンを付ける
+function aiBuildSceneBlock(block, spec) {
+  const wrap = document.createElement('div');
+  wrap.className = 'ai-code-block';
+  const res = aiValidateScene(spec);
+
+  const head = document.createElement('div');
+  head.className = 'ai-code-head';
+  head.innerHTML = '<span class="ai-code-lang">作品の仕様 · ' + (res.ok ? aiEscape(res.summary.join(' / ')) : 'エラーあり') + '</span>';
+  wrap.appendChild(head);
+
+  if (res.errors.length || res.warnings.length) {
+    const box = document.createElement('div');
+    box.className = 'ai-msg-text';
+    box.style.cssText = 'padding:6px 8px;font-size:12px;line-height:1.5';
+    box.textContent = res.errors.map(e => '✖ ' + e).concat(res.warnings.map(w => '△ ' + w)).slice(0, 12).join('\n');
+    wrap.appendChild(box);
+  }
+
+  const pre = document.createElement('pre');
+  pre.className = 'ai-code-pre';
+  pre.textContent = block.code;
+  pre.style.display = 'none';
+  wrap.appendChild(pre);
+
+  const btns = document.createElement('div');
+  btns.className = 'ai-code-btns';
+  const mk = (icon, label, cls, fn) => {
+    const b = document.createElement('button');
+    b.className = 'ai-btn ' + (cls || '');
+    b.innerHTML = '<i class="ti ' + icon + '"></i> ' + label;
+    b.onclick = fn;
+    return b;
+  };
+  let record = null;
+  const undoBtn = mk('ti-arrow-back-up', '元に戻す', '', () => {
+    if (record && aiUndoScene(record)) { toast('ti-arrow-back-up', 'AIの追加を取り消しました'); undoBtn.style.display = 'none'; applyBtn.style.display = ''; record = null; }
+  });
+  undoBtn.style.display = 'none';
+  const applyBtn = mk('ti-check', '作品に追加', 'accent', async () => {
+    const r = await aiApplySceneInteractive(spec);
+    if (r.ok) { record = r.out.record; applyBtn.style.display = 'none'; undoBtn.style.display = ''; }
+  });
+  if (!res.ok) applyBtn.disabled = true;
+  btns.appendChild(applyBtn);
+  btns.appendChild(undoBtn);
+  if (!res.ok) {
+    btns.appendChild(mk('ti-wand', 'エラーを伝えて直してもらう', '', () => {
+      const input = document.getElementById('ai-input');
+      input.value = '作品の仕様に次のエラーがありました。修正した仕様（JSON全体）を返してください。\n' + res.errors.map(e => '- ' + e).join('\n');
+      aiSend();
+    }));
+  }
+  btns.appendChild(mk('ti-code', 'JSONを見る', '', () => { pre.style.display = pre.style.display === 'none' ? '' : 'none'; }));
+  btns.appendChild(mk('ti-copy', 'コピー', '', () => {
+    navigator.clipboard?.writeText(block.code)
+      .then(() => toast('ti-check', 'コピーしました'))
+      .catch(() => toast('ti-alert-triangle', 'コピーに失敗しました'));
+  }));
+  wrap.appendChild(btns);
+  return wrap;
+}
+
 function aiBuildCodeBlock(block) {
+  if (block.lang === 'json' && typeof aiParseScene === 'function') {
+    const spec = aiParseScene(block.code);
+    if (spec) return aiBuildSceneBlock(block, spec);
+  }
   const wrap = document.createElement('div');
   wrap.className = 'ai-code-block';
 

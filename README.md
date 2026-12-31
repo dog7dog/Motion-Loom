@@ -345,6 +345,7 @@ Blockly の「ダメージを与える」は耐久力を設定した対象に直
 ## 🤖 AI
 
 - AIアシスタント（チャット形式）
+- **AIが作品をまるごと作る**: 「ボールが跳ねて、クリックで飛ぶ」のような指示から、図形・物理演算・素材・ブロックをまとめて追加（確認つき・まとめて元に戻せる。コードは実行しません）
 - 複数プロバイダー対応（OpenAI / Gemini / Claude / Grok を切り替え）
 - AIによるCanvas API生成（アニメーションプリセット：星空・花火・雪・炎・波・パーティクル 等）
 - AIによるThree.jsコード生成
@@ -484,6 +485,7 @@ node mod-signing.mjs chromium           # チェックサム・署名・更新�
 node mod-sandbox.mjs chromium           # サンドボックスMOD（隔離・通信の遮断・ハング停止）
 node mod-tabs.mjs chromium              # MOD: 独自のタブ（api.tabs）
 node mod-custom-shape.mjs chromium      # MOD: カスタム図形のプレビュー・HTML書き出し
+node ai-scene.mjs chromium             # AI: 作品の仕様（図形・物理・ブロック）の検証と適用
 node phys-shapes.mjs chromium           # 物理演算: 三角形・多角形・直線・文字・グループ
 node mod-hardening.mjs chromium         # MOD: 上書き禁止・非同期エラー・遅い処理・ログ流量・読み取り専用の複製
 node phys-lab.mjs chromium             # 物理の安定性（すり抜け・積み重ね・多数・リークなど）

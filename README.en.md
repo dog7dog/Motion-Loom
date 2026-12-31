@@ -344,6 +344,7 @@ The verification command is `node tests/durability.mjs chromium`. webkit and fir
 ## 🤖 AI
 
 - AI assistant (chat style)
+- **The AI builds whole works**: from instructions like "a ball that bounces and flies when clicked" it adds shapes, physics, materials and blocks together (with confirmation, undoable as one; no code is executed)
 - Multiple providers (switch between OpenAI / Gemini / Claude / Grok)
 - AI-generated Canvas API code (animation presets: starry sky, fireworks, snow, fire, waves, particles, etc.)
 - AI-generated Three.js code
@@ -483,6 +484,7 @@ node mod-signing.mjs chromium           # checksum, signatures and update check
 node mod-sandbox.mjs chromium           # sandbox MODs (isolation, blocked network, hang stop)
 node mod-tabs.mjs chromium              # MOD: custom tabs (api.tabs)
 node mod-custom-shape.mjs chromium      # MOD: custom shape preview and HTML export
+node ai-scene.mjs chromium             # AI: validating and applying scene specs (shapes, physics, blocks)
 node phys-shapes.mjs chromium           # Physics: triangles, polygons, lines, text, groups
 node mod-hardening.mjs chromium         # MOD: overwrite protection, async errors, slow calls, log rate, read-only copies
 node phys-lab.mjs chromium             # physics stability (tunneling, stacking, many bodies, leaks, etc.)
