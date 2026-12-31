@@ -9,6 +9,7 @@ Release candidate extending the MOD API to 1.5.0 (sandboxed MODs, signing, revoc
 Product version set to 1.0.0-rc.4. The `.mlc` format version is unchanged.
 
 ### Changed
+- The license is now the Motion Loom Source-Available License 1.0 (MLSAL-1.0) (`LICENSE`). Works and exported files belong to their creators. Offering the software as a commercial SaaS is prohibited without prior permission.
 - Custom shapes registered with `registerShapeType` now appear in the Canvas tab preview and in the HTML export (MOD API 1.5.0). Provide `toHTML` / `toSVG` / `css` / `mount` and the same HTML, CSS and JS run in both the preview and the export. If you provide none of them, what `draw()` paints is shown as an image (it does not move). `toSVG` has the shape's center as its origin (unchanged; the earlier note saying it was for the layer thumbnail was wrong and is fixed). Only the source of `mount` is embedded in the exported page. Sample: `mod-samples/custom_badge`.
 - Renamed the product from "WEBAnimationMaker" to "Motion Loom" (page title, welcome screen, the AI system prompt, the default export title, and the docs). The internal `wam` prefix, localStorage keys, the `.mlc` identifier and the GitHub repository name are unchanged (saved works and settings keep working).
 

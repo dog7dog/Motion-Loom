@@ -9,6 +9,7 @@ MOD API を 1.5.0 まで拡充したリリース候補（サンドボックスMO
 製品バージョンを 1.0.0-rc.4 に。`.mlc` の形式バージョンは変更なし。
 
 ### 変更
+- ライセンスを Motion Loom Source-Available License 1.0（MLSAL-1.0）にした（`LICENSE`）。作品・書き出したファイルは作った人のもの。営利目的のSaaSとしての提供は、事前の許可がない限り禁止。
 - MOD の `registerShapeType` で登録したカスタム図形を、キャンバスタブ（プレビュー）と HTML 書き出しに出せるようにした（MOD API 1.5.0）。`toHTML` / `toSVG` / `css` / `mount` を書くと、同じ HTML・CSS・JS がプレビューと書き出しの両方で動く。どれも書かないときは `draw()` の見た目が画像で出る（動かない）。`toSVG` は図形の中心が原点（従来どおり。レイヤーのサムネイル用という説明は誤りだったので直した）。`mount` は書き出しページにソースだけが埋め込まれる。サンプル `mod-samples/custom_badge`。
 - 製品名を「WEBAnimationMaker」から「Motion Loom」に変更（ページタイトル、ようこそ画面、AIのシステムプロンプト、書き出しの既定タイトル、ドキュメント）。内部の `wam` 接頭辞・localStorage のキー・`.mlc` の識別子・GitHub のリポジトリ名は変更なし（保存済みの作品や設定はそのまま使えます）。
 
