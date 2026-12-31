@@ -51,7 +51,7 @@ const MLC_FLOW_BLOCKS = {
     tooltip:'ページ表示時につなぎます。固定中の物体は先に固定を解除してください。'},
   mlc_physics_explode: {group:'physics',command:'explode',parts:[{physics:'TARGET_EL'},'を中心に爆発　半径',
     {num:'X',def:300,min:1,max:5000,step:1},'px　強さ',{num:'Y',def:900,min:1,max:3000,step:1}],
-    tooltip:'近くの動く物体を外向きに押し出します。中心の物体は残ります。'},
+    tooltip:'近くの動く物体を外向きに押し出します。中心にした物体自身は動きません（押されません）。押したい物体は、別の物体を中心に爆発させてください。'},
   mlc_physics_damage: {group:'physics',command:'damage',parts:[{physics:'TARGET_EL'},'に',{num:'X',def:20,min:1,max:10000,step:1},'ダメージを与える'],
     tooltip:'素材と物理演算で耐久力を1以上に設定してください。'},
   mlc_physics_repair: {group:'physics',command:'repair',parts:[{physics:'TARGET_EL'},'の耐久力と欠けを修復する'],
@@ -116,6 +116,8 @@ const MLC_FLOW_BLOCKS = {
     tooltip:'硬いほど強く引き戻し、減衰が大きいほど揺れがすぐ収まります。'},
 
   mlc_wait: { group: 'time', parts: [{ num: 'SEC', def: 0.5, min: 0, max: 600, step: 0.05 }, '秒待つ'] },
+  mlc_wait_frame: { group: 'time', parts: ['次のフレームまで待つ'],
+    tooltip: '画面が1回描き直されるまで待ちます（約1/60秒）。くり返しの中に置くと「1フレームに1回」の動きになります。' },
   mlc_reset: { group: 'time', parts: [{ el: 'TARGET_EL' }, 'を元に戻す'] },
   mlc_scroll_to: { group: 'page', parts: [{ el: 'TARGET_EL' }, 'までスクロールする'] },
   mlc_scroll_top: { group: 'page', parts: ['ページの先頭へ戻る'] },
@@ -166,6 +168,8 @@ const MLC_KEY_OPTIONS = [['Enter', 'enter'], ['スペース', ' '], ['↑', 'arr
 const MLC_INPUT_BLOCKS = {
   mlc_in_mouse_down: { bool: true, parts: ['マウスのボタンが押されている'], tooltip: 'マウスのボタンを押している間は「はい」。',
     toCode: () => 'mlcInput.down' },
+  mlc_in_key_hit: { bool: true, parts: [{ menu: 'KEY', options: MLC_KEY_OPTIONS }, 'キーが押された瞬間'], tooltip: '押した瞬間に1回だけ「はい」。押しっぱなしでは続きません（押している間ずっと、なら「キーが押されている」）。',
+    toCode: b => 'mlcKeyHit(' + JSON.stringify(b.getFieldValue('KEY')) + ')' },
   mlc_in_key_down: { bool: true, parts: [{ menu: 'KEY', options: MLC_KEY_OPTIONS }, 'キーが押されている'], tooltip: 'そのキーを押している間は「はい」。',
     toCode: b => 'mlcKey(' + JSON.stringify(b.getFieldValue('KEY')) + ')' },
   mlc_in_pointer_over: { bool: true, parts: ['マウスポインターが', { el: 'TARGET_EL' }, 'の上にある'], tooltip: 'ポインターが図形に重なっている間は「はい」。',
@@ -193,7 +197,8 @@ function defineMlcInputBlocks() {
 // 分岐・比較・変数・計算とそのまま組み合わせられる。読むのはその時点の値。
 // 対象の図形が消えている・物理の対象外のときは、数は0、はい/いいえは「いいえ」になる。
 function _wamGetCode(key) {
-  return b => 'wamGet(' + JSON.stringify(key) + ', ' + JSON.stringify('el-' + safeCssIdent(b.getFieldValue('TARGET_EL') || '')) + ')';
+  // グループ（'grp:…'）も指せる。'el-' を決め打ちすると、グループの値は常に0になってしまう
+  return b => 'wamGet(' + JSON.stringify(key) + ', ' + JSON.stringify(mlcPhysCls(b.getFieldValue('TARGET_EL') || '')) + ')';
 }
 const MLC_PHYSICS_VALUE_BLOCKS = {
   mlc_pvalue_health: { text:'現在の耐久力', key:'health', tooltip:'いまの耐久力。耐久力を設定していない物体は0。' },
@@ -624,7 +629,7 @@ function mlcShapeDropdownOptions(includeHidden) {
     groupCounts.set(s.groupId, (groupCounts.get(s.groupId) || 0) + 1);
   });
   groupCounts.forEach((count, gid) => {
-    opts.push(['グループ ' + count + '個 (' + String(gid).slice(-4) + ')', 'grp:' + gid]);
+    opts.push([typeof groupLabel === 'function' ? groupLabel(gid, count) : 'グループ ' + count + '個 (' + String(gid).slice(-4) + ')', 'grp:' + gid]);
   });
 
   list.filter(s => includeHidden || !s.hidden).forEach(s => {

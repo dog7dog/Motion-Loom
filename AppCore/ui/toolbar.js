@@ -195,6 +195,8 @@ function initGroupAndFpsControls() {
 
   document.getElementById('group-btn')?.addEventListener('click', groupSelectedShapes);
   document.getElementById('ungroup-btn')?.addEventListener('click', ungroupSelectedShapes);
+  // グループを選んでいるとき、プロパティの見出しをクリックすると名前を変えられる
+  document.getElementById('pp-title')?.addEventListener('click', () => { if (selected && selected.groupId && selectedGroupMembers().length <= 1) renameSelectedGroup(); });
 
   document.addEventListener('keydown', e => {
     const mod = e.metaKey || e.ctrlKey;

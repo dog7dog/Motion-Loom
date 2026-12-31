@@ -5,7 +5,7 @@
 The Coding tab toolbox has 6 categories. All existing blocks remain. Because the app UI is Japanese, block names are given as English description (日本語ラベル).
 
 ## Physics (物理演算)
-Make grabbable and throwable (つかんで投げられるようにする) / Set movement to … (動き方を〜にする) (free (自由) / no rotation (回転しない) / left-right only (左右にだけ) / up-down only (上下にだけ) / spin in place only (その場で回るだけ)) / Set gravity to … (重力を〜にする) / Set velocity to … (速度を〜にする) / Add … to velocity (速度に〜を加える) / Apply force (力を加える) / Apply torque (回転力を加える) / Set angular velocity to … (角速度を〜にする) / Explosion (爆発) / Fix (固定) / Release fixed (固定を解除) / Reset to initial state (初期状態に戻す) / Pause physics (物理演算を一時停止) / Resume (再開)
+Make grabbable and throwable (つかんで投げられるようにする) / Set movement to … (動き方を〜にする) (free (自由) / no rotation (回転しない) / left-right only (左右にだけ) / up-down only (上下にだけ) / spin in place only (その場で回るだけ)) / Set gravity to … (重力を〜にする) / Set velocity to … (速度を〜にする) / Add … to velocity (速度に〜を加える) / Apply force (力を加える) / Apply torque (回転力を加える) / Set angular velocity to … (角速度を〜にする) / Explosion (爆発) (the object used as the center does not move itself; to push an object, explode around a different one) / Fix (固定) / Release fixed (固定を解除) / Reset to initial state (初期状態に戻す) / Pause physics (物理演算を一時停止) / Resume (再開)
 
 ## Physics Events (物理イベント) (triggers)
 On collision (衝突したとき) / On collision with … (〜に衝突したとき) (specify the other shape) / On destroyed (破壊されたとき) / On partially broken (部分的に壊れたとき) / On cracked (ひびが入ったとき) / On repaired (修復されたとき) / When durability drops to … % or less (耐久力が〜%以下になったとき) / On rope cut (ロープが切れたとき) / On grabbed (つかんだとき) / On released (離したとき)

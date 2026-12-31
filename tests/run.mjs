@@ -85,6 +85,10 @@ const TESTS = [
     assert(labels.some(t => t.includes('グループ化')), 'グループ化がメニューにある: ' + labels.join('|'));
     assert(labels.some(t => t.includes('3個')), '個数が出る');
     await page.click('#ctx-menu-el .ctx-item:has-text("グループ化")');
+    // グループ化では名前を聞かれる（既定の名前のまま決定）
+    await page.waitForSelector('.mlc-modal-overlay');
+    await page.click('.mlc-modal-overlay .mlc-btn.primary');
+    await page.waitForFunction(() => shapes[0].groupId);
     const g = await page.evaluate(() => new Set(shapes.map(s => s.groupId)).size + ':' + !!shapes[0].groupId);
     eq(g, '1:true', '3個が同じグループになる');
     await page.mouse.click(box.x, box.y, { button: 'right' });

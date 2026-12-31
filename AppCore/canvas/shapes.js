@@ -642,23 +642,74 @@ function selectedGroupMembers() {
   return shapes.filter(s => ids.has(s.id));
 }
 
-function groupSelectedShapes() {
+// グループの名前は、メンバー全員の groupName に持たせる（グループ自体のデータは無いので）。
+// 名前が無いグループは「グループ N個 (末尾4文字)」と表示する。
+function getGroupName(groupId) {
+  const m = shapes.find(s => s.groupId === groupId && s.groupName);
+  return m ? String(m.groupName) : '';
+}
+function groupLabel(groupId, count) {
+  const name = getGroupName(groupId);
+  if (name) return name;
+  const n = count != null ? count : shapes.filter(s => s.groupId === groupId && !s.hidden).length;
+  return 'グループ ' + n + '個 (' + String(groupId).slice(-4) + ')';
+}
+function setGroupName(groupId, name) {
+  const t = String(name == null ? '' : name).trim().slice(0, 40);
+  shapes.forEach(s => {
+    if (s.groupId !== groupId) return;
+    if (t) s.groupName = t; else delete s.groupName;
+  });
+  return t;
+}
+// 使われていない既定の名前（グループ 1, グループ 2 …）
+function nextGroupName() {
+  const used = new Set(shapes.filter(s => s.groupName).map(s => s.groupName));
+  let i = 1;
+  while (used.has('グループ ' + i)) i++;
+  return 'グループ ' + i;
+}
+
+async function groupSelectedShapes() {
   ensureShapeIds();
   const items = selectedGroupMembers();
   if (items.length < 2) {
     setStatus('Shift+クリックまたは範囲選択で2個以上選択してください');
     return;
   }
+  // 名前を付ける（空のままでもよい。キャンセルならグループ化しない）
+  let name = '';
+  if (typeof mlcPrompt === 'function') {
+    const v = await mlcPrompt({ title: 'グループ化', message: 'グループの名前（ブロックや物理演算で選ぶときに表示されます）', value: nextGroupName(), okLabel: 'グループ化' });
+    if (v === null || v === undefined) return;
+    name = String(v);
+  }
+  // 入力を待つ間に選択が変わっていても、グループ化するのは最初に選んでいた図形
+  if (!items.every(s => shapes.includes(s))) return;
+  if (typeof saveState === 'function') saveState();
   const gid = 'group_' + Math.random().toString(36).slice(2, 8);
   items.forEach(s => s.groupId = gid);
-  setStatus(items.length + '個をグループ化');
+  const label = setGroupName(gid, name);
+  setStatus(items.length + '個をグループ化' + (label ? '（' + label + '）' : ''));
+  syncAll();
+}
+
+async function renameSelectedGroup() {
+  const base = selected && selected.groupId ? selected : selectedGroupMembers().find(s => s.groupId);
+  if (!base) { setStatus('グループを選択してください'); return; }
+  const gid = base.groupId;
+  const v = await mlcPrompt({ title: 'グループ名を変更', message: 'グループの名前（空にすると名前なし）', value: getGroupName(gid), okLabel: '変更' });
+  if (v === null || v === undefined) return;
+  if (typeof saveState === 'function') saveState();
+  const label = setGroupName(gid, v);
+  setStatus(label ? 'グループ名を「' + label + '」にしました' : 'グループ名を消しました');
   syncAll();
 }
 
 function ungroupSelectedShapes() {
   const items = selectedGroupMembers();
   if (!items.length) return;
-  items.forEach(s => delete s.groupId);
+  items.forEach(s => { delete s.groupId; delete s.groupName; });
   setStatus('グループ解除');
   syncAll();
 }

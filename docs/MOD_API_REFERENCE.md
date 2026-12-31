@@ -511,7 +511,7 @@ s.transaction(() => {                           // まとめて1回のUndo。途
 | `update(targets, patch または (shape)=>patch)` | 一括更新 |
 | `remove(targets)` / `move(targets, dx, dy)` | 削除（件数を返す）/ 移動（図形の種類ごとの座標は本体が扱う） |
 | `duplicate(targets, {dx, dy, layerId})` | 複製（既定は右下に16px）。同じグループだった図形は新しい1つのグループになる |
-| `group(targets)` / `ungroup(targets または groupId)` / `getGroupMembers(groupId)` | 2個以上でグループ化（`groupId` を返す）/ 解除 / 一覧 |
+| `group(targets, name?)` / `ungroup(targets または groupId)` / `getGroupMembers(groupId)` | 2個以上でグループ化（`groupId` を返す）/ 解除 / 一覧 |
 | `getSelection()` / `select(targets)` | 選択の取得・変更 |
 | `moveToLayer(targets, layerId)` | 図形を別のレイヤーへ（フォルダは不可） |
 | `updateLayer(layerId, patch)` | `name`, `color`, `visible`, `locked`, `opacity`, `blendMode`, `collapsed` だけ変えられる |

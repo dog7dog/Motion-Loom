@@ -95,7 +95,7 @@ Canvasコードではなく、次の形式の JSON を \`\`\`json フェンス�
     { "ref": "floor", "type": "rect", "name": "床", "x": 100, "y": 500, "w": 600, "h": 30,
       "color": "#555555", "physics": { "mode": "fixed" } }
   ],
-  "groups": [ { "ref": "car", "members": ["body", "roof"] } ],
+  "groups": [ { "ref": "car", "name": "車", "members": ["body", "roof"] } ],
   "blocks": [
     { "type": "mlc_when_click", "fields": { "TRIGGER_EL": "ball" },
       "next": [ { "type": "mlc_physics_kick", "fields": { "TARGET_EL": "ball", "X": 0, "Y": -600 } } ] }
@@ -116,7 +116,7 @@ Canvasコードではなく、次の形式の JSON を \`\`\`json フェンス�
 - ページの四辺は壁と床として働くので、床がほしいだけなら床の図形は不要です
 
 ### groups
-members に ref を並べると1つの図形としてまとまります（物理演算では1つの物体）。blocks の物理系の項目では "grp:<groupのref>" で指せます。
+name（任意）はグループの表示名。members に ref を並べると1つの図形としてまとまります（物理演算では1つの物体）。blocks の物理系の項目では "grp:<groupのref>" で指せます。
 
 ### blocks（最大${AI_SCENE_LIMITS.stacks}スタック）
 - 各スタックは「トリガー1つ」＋ next（アクションの配列、最大${AI_SCENE_LIMITS.stackLength}個）。
@@ -260,7 +260,7 @@ function aiValidateScene(spec) {
     else if (bad.length) errors.push(tag + '（' + g.ref + '）に、存在しない図形があります: ' + bad.join(', '));
     else if (members.some(m => res.groups.some(x => x.members.includes(m)))) errors.push(tag + '（' + g.ref + '）のメンバーが別のグループにも入っています');
     else {
-      const entry = { ref: g.ref, members };
+      const entry = { ref: g.ref, members, name: typeof g.name === 'string' ? g.name.trim().slice(0, 40) : '' };
       groupRefs.set(g.ref, entry);
       res.groups.push(entry);
     }
@@ -397,7 +397,7 @@ function aiApplyScene(res) {
     res.groups.forEach(g => {
       const gid = 'ai_g_' + stamp + '_' + g.ref;
       map.groupIds.set(g.ref, gid);
-      g.members.forEach(m => { shapes.find(s => s.id === map.shapeIds.get(m)).groupId = gid; });
+      g.members.forEach(m => { const sh = shapes.find(s => s.id === map.shapeIds.get(m)); sh.groupId = gid; if (g.name) sh.groupName = g.name; });
     });
     if (res.stacks.length) {
       record.prevBlockly = typeof serializeBlocklyState === 'function' ? serializeBlocklyState() : null;

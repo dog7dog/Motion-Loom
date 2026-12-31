@@ -53,13 +53,26 @@ let _interactionObservers = [];
 let _interactionWinListeners = [];
 let _interactionTimers = [];
 
+// 生成JSの async 関数の中で起きたエラー（Promiseの拒否）は、try/catch では拾えない。
+// プレビュー中だけ unhandledrejection を見て、ステータスとコンソールに出す。
+// （ブラウザ既定のコンソール出力はそのまま残す）
+function _onGeneratedRejection(ev) {
+  const r = ev && ev.reason;
+  const msg = r && r.message ? r.message : String(r);
+  if (typeof setStatus === 'function') setStatus('動きの実行中にエラー: ' + msg);
+  if (typeof console !== 'undefined') console.error('[interactions] 実行中のエラー（非同期）', r);
+}
+let _rejectionHookOn = false;
+
 function _teardownGeneratedJs() {
   window.__mlcRunGen = (window.__mlcRunGen || 0) + 1; // 動き続けているループを止める
-  _interactionDocListeners.forEach(([type, fn]) => document.removeEventListener(type, fn));
+  if (_rejectionHookOn) { window.removeEventListener('unhandledrejection', _onGeneratedRejection); _rejectionHookOn = false; }
+  // 登録時と同じ capture で外す（キー入力などは capture:true で付けるため、合わないと外れない）
+  _interactionDocListeners.forEach(([type, fn, capture]) => document.removeEventListener(type, fn, capture));
   _interactionDocListeners = [];
   _interactionObservers.forEach(io => { try { io.disconnect(); } catch (e) { /* noop */ } });
   _interactionObservers = [];
-  _interactionWinListeners.forEach(([host, type, fn]) => host.removeEventListener(type, fn));
+  _interactionWinListeners.forEach(([host, type, fn, capture]) => host.removeEventListener(type, fn, capture));
   _interactionWinListeners = [];
   _interactionTimers.forEach(id => clearInterval(id));
   _interactionTimers = [];
@@ -72,22 +85,37 @@ function _interactionScrollHost() {
   return document.getElementById('mlc-stage-wrap') || window;
 }
 
+const _captureOf = opts => (typeof opts === 'boolean' ? opts : !!(opts && opts.capture));
+
 // 生成JSを実行する。
 //   生成されるコード自体は「実サイトへそのまま貼れる自然な形」にしておきたいので
 //   コードには手を入れず、実行時に document / window / IntersectionObserver /
 //   setInterval だけ差し替えて、後片付けできるように登録を横取りする。
+//   差し替えるのは「横取りしたい物」だけで、それ以外（document.readyState、
+//   window.requestAnimationFrame、window.__mlcRunGen など）は本物へそのまま
+//   つなぐ（Proxy）。生成コードが本物のdocument/windowを前提にしていても動く。
 function _runGeneratedJs(js) {
   _teardownGeneratedJs();
+  window.addEventListener('unhandledrejection', _onGeneratedRejection);
+  _rejectionHookOn = true;
 
-  const documentShim = {
+  const documentOwn = {
     addEventListener(type, fn, opts) {
-      _interactionDocListeners.push([type, fn]);
+      _interactionDocListeners.push([type, fn, _captureOf(opts)]);
       document.addEventListener(type, fn, opts);
     },
-    getElementById: id => document.getElementById(id),
-    querySelector: sel => document.querySelector(sel),
-    querySelectorAll: sel => document.querySelectorAll(sel)
+    removeEventListener(type, fn, opts) { document.removeEventListener(type, fn, opts); }
   };
+  const forward = (real, own) => new Proxy(own, {
+    get(target, key) {
+      if (key in target) return Reflect.get(target, key, target);
+      const v = real[key];
+      return (typeof v === 'function' && typeof key === 'string' && /^[a-z]/.test(key)) ? v.bind(real) : v;
+    },
+    set(target, key, value) { target[key] = value; return true; },
+    has(target, key) { return key in target || key in real; }
+  });
+  const documentShim = forward(document, documentOwn);
 
   const ObserverShim = typeof IntersectionObserver !== 'undefined'
     ? function (cb, opts) {
@@ -97,11 +125,14 @@ function _runGeneratedJs(js) {
       }
     : undefined;
 
-  const windowShim = {
+  const windowOwn = {
     addEventListener(type, fn, opts) {
       const host = type === 'scroll' ? _interactionScrollHost() : window;
-      _interactionWinListeners.push([host, type, fn]);
+      _interactionWinListeners.push([host, type, fn, _captureOf(opts)]);
       host.addEventListener(type, fn, opts);
+    },
+    removeEventListener(type, fn, opts) {
+      (type === 'scroll' ? _interactionScrollHost() : window).removeEventListener(type, fn, opts);
     },
     get scrollY() {
       const host = _interactionScrollHost();
@@ -123,8 +154,11 @@ function _runGeneratedJs(js) {
     // 「ページの先頭へ戻る」もステージの外枠に向ける
     scrollTo(...args) { _interactionScrollHost().scrollTo(...args); },
     // 「リンクを開く」はプレビューでも素直に新しいタブを開く
-    open(...args) { return window.open(...args); }
+    open(...args) { return window.open(...args); },
+    // 実行時の注意（物理演算の対象が無いなど）をステータスに出す。書き出したページには無いので何も起きない
+    __mlcOnWarn(msg) { if (typeof setStatus === 'function') setStatus('⚠ ' + msg); }
   };
+  const windowShim = forward(window, windowOwn);
 
   const setIntervalShim = (fn, ms) => {
     const id = setInterval(fn, ms);

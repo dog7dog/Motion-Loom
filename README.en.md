@@ -486,6 +486,7 @@ node mod-tabs.mjs chromium              # MOD: custom tabs (api.tabs)
 node mod-custom-shape.mjs chromium      # MOD: custom shape preview and HTML export
 node ai-scene.mjs chromium             # AI: validating and applying scene specs (shapes, physics, blocks)
 node phys-shapes.mjs chromium           # Physics: triangles, polygons, lines, text, groups
+node group-name.mjs chromium           # Naming and renaming groups
 node mod-hardening.mjs chromium         # MOD: overwrite protection, async errors, slow calls, log rate, read-only copies
 node phys-lab.mjs chromium             # physics stability (tunneling, stacking, many bodies, leaks, etc.)
 node phys-perf.mjs <app location> out.json chromium   # physics performance measurement (chrome can also be given as the engine)

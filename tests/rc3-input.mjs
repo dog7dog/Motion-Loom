@@ -55,7 +55,7 @@ const floorScene = () => [rect('fl', 0, 480, 880, 30, { fixed: true }), rect('a'
 await test('動き方ブロック: 定義とツールボックス（物理演算）・入力カテゴリがある', async () => {
   await load(floorScene());
   const r = await page.evaluate(() => { const j = JSON.stringify(mlcToolboxJson()); return { lock: j.includes('mlc_physics_lock'), cat: j.includes('"入力"'), n: Object.keys(MLC_INPUT_BLOCKS).length, defined: Object.keys(MLC_INPUT_BLOCKS).every(t => !!Blockly.Blocks[t]) && !!Blockly.Blocks.mlc_physics_lock }; });
-  assert.deepEqual(r, { lock: true, cat: true, n: 6, defined: true });
+  assert.deepEqual(r, { lock: true, cat: true, n: 7, defined: true }); // 7 = 6 + 「キーが押された瞬間」
 });
 await test('動き方: 左右にだけ／上下にだけ／回転しない／その場で回るだけ／自由に戻す', async () => {
   await load(floorScene()); await run(); await sim(1500);

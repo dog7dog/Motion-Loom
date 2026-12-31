@@ -140,11 +140,13 @@
     },
 
     // ── グループ ─────────────────────────────────
-    group(targets) {
+    // name を渡すとグループに名前が付く（ブロックの図形選びなどに表示される）
+    group(targets, name) {
       const list = resolve(targets);
       if (list.length < 2) return null;
       const gid = 'group_' + rnd();
-      return op(() => { list.forEach(s => { s.groupId = gid; }); return gid; });
+      const nm = typeof name === 'string' ? name.trim().slice(0, 40) : '';
+      return op(() => { list.forEach(s => { s.groupId = gid; if (nm) s.groupName = nm; }); return gid; });
     },
     // targets に図形を渡すとその図形だけ、グループのid文字列（'group_…'）を渡すとそのグループ全員を解除
     ungroup(targets) {
@@ -152,7 +154,7 @@
       if (typeof targets === 'string' && shapes.some(s => s.groupId === targets)) list = shapes.filter(s => s.groupId === targets);
       else list = resolve(targets).filter(s => s.groupId);
       if (!list.length) return 0;
-      return op(() => { list.forEach(s => { delete s.groupId; }); return list.length; });
+      return op(() => { list.forEach(s => { delete s.groupId; delete s.groupName; }); return list.length; });
     },
     getGroupMembers(groupId) { return shapes.filter(s => s.groupId === groupId); },
 

@@ -545,6 +545,7 @@ function showContextMenu(x, y, shape) {
   const call = name => () => { if (typeof window[name] === 'function') window[name](); };
   const items = [];
   if (many) items.push({ label: '🔗 グループ化' + n, fn: call('groupSelectedShapes') });
+  if (members.some(s => s.groupId)) items.push({ label: '✏ グループ名を変更', fn: call('renameSelectedGroup') });
   if (members.some(s => s.groupId)) items.push({ label: '🔓 グループ解除', fn: call('ungroupSelectedShapes') });
   if (items.length) items.push(null);
   items.push({ label: '⧉ 複製' + n, fn: call('mpDuplicateSelected') });

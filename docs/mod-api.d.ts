@@ -498,7 +498,8 @@ interface ModSceneApi {
   move(targets: ModTargets, dx: number, dy: number): ModShape[];
   duplicate(targets: ModTargets, opts?: { dx?: number; dy?: number; layerId?: string }): ModShape[];
   /** 2個以上でグループ化し groupId を返す（足りなければ null） */
-  group(targets: ModTargets): string | null;
+  /** 2個以上をグループ化して groupId を返す。name を渡すとグループに名前が付く（ブロックの図形選びなどに表示される）。 */
+  group(targets: ModTargets, name?: string): string | null;
   /** 解除した件数を返す。groupId も渡せる */
   ungroup(targetsOrGroupId: ModTargets): number;
   getGroupMembers(groupId: string): ModShape[];

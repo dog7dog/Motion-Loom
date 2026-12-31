@@ -30,8 +30,20 @@ const MLC_JS_RUNTIME = [
   '}',
   'function mlcWait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }',
   '// ループが画面を固めないための見張り。ループの1周ごとに呼ばれ、12ms以上続けて動いたら次のフレームまで譲る',
-  'var mlcGen = window.__mlcRunGen, mlcLoopT = 0;',
+  'var mlcGen = window.__mlcRunGen, mlcLoopT = 0, mlcLoopEvery = {};',
   'function mlcLoopTick() { var n = performance.now(); if (!mlcLoopT) mlcLoopT = n; return n - mlcLoopT > 12; }',
+  '// 「くり返す（条件）」は1周ごとに次のフレームまで待つ（1フレームに1周）。回数の決まったくり返しは時間で区切る',
+  'function mlcLoopStep(id) { return mlcLoopEvery[id] === true || mlcLoopTick(); }',
+  '// 実行時の注意。同じ内容は1回だけ、コンソールに出す（プレビューではステータスにも出る）',
+  'var mlcWarned = {};',
+  'function mlcWarn(msg) {',
+  '  if (mlcWarned[msg]) return;',
+  '  mlcWarned[msg] = true;',
+  '  console.warn("[Motion Loom] " + msg);',
+  '  if (typeof window.__mlcOnWarn === "function") window.__mlcOnWarn(msg);',
+  '}',
+  '// 動きの実行中のエラー（async の中）。ページを止めずに報告する',
+  'function mlcFail(e) { console.error("[Motion Loom] 動きの実行中にエラー:", e); }',
   'function mlcLoopYield() {',
   '  return new Promise(function (r) {',
   '    requestAnimationFrame(function () {',
@@ -49,11 +61,11 @@ const MLC_JS_RUNTIME = [
   '// 入力の状態（マウス・キー）。最初に1度だけ見張りを付ける',
   'var mlcInput = window.__mlcInput;',
   'if (!mlcInput) {',
-  '  mlcInput = window.__mlcInput = { down: false, keys: {}, x: 0, y: 0, cx: -1, cy: -1 };',
+  '  mlcInput = window.__mlcInput = { down: false, keys: {}, hits: {}, x: 0, y: 0, cx: -1, cy: -1 };',
   '  window.addEventListener("mousedown", function () { mlcInput.down = true; }, true);',
   '  window.addEventListener("mouseup", function () { mlcInput.down = false; }, true);',
-  '  window.addEventListener("blur", function () { mlcInput.down = false; mlcInput.keys = {}; });',
-  '  window.addEventListener("keydown", function (e) { mlcInput.keys[String(e.key).toLowerCase()] = true; }, true);',
+  '  window.addEventListener("blur", function () { mlcInput.down = false; mlcInput.keys = {}; mlcInput.hits = {}; });',
+  '  window.addEventListener("keydown", function (e) { var k = String(e.key).toLowerCase(); mlcInput.keys[k] = true; if (!e.repeat) mlcInput.hits[k] = true; }, true);',
   '  window.addEventListener("keyup", function (e) { mlcInput.keys[String(e.key).toLowerCase()] = false; }, true);',
   '  window.addEventListener("mousemove", function (e) {',
   '    mlcInput.cx = e.clientX; mlcInput.cy = e.clientY;',
@@ -62,6 +74,8 @@ const MLC_JS_RUNTIME = [
   '  }, true);',
   '}',
   'function mlcKey(k) { return !!mlcInput.keys[k]; }',
+  '// キーを押した瞬間に1回だけ true（押しっぱなしでは続かない）',
+  'function mlcKeyHit(k) { var h = !!mlcInput.hits[k]; mlcInput.hits[k] = false; return h; }',
   'function mlcPointerOver(sel) {',
   '  var list = document.querySelectorAll(sel);',
   '  for (var i = 0; i < list.length; i++) { var r = list[i].getBoundingClientRect(); if (mlcInput.cx >= r.left && mlcInput.cx <= r.right && mlcInput.cy >= r.top && mlcInput.cy <= r.bottom) return true; }',
@@ -79,6 +93,8 @@ const MLC_JS_RUNTIME = [
   '// 物理の値を読む。対象が無い・物理の対象外なら 0 / false',
   'function wamGet(key, id) {',
   '  var i = wamInfo && wamInfo(), b = i && i.bodies && i.bodies[id];',
+  '  if (!i) mlcWarn("物理演算が動いていません。物理演算の値は、キャンバスタブ（プレビュー）や書き出したページで動いている間だけ読めます");',
+  '  else if (!b) mlcWarn("物理演算の対象「" + id + "」が見つかりません（図形が無い、または物理演算を設定していません）");',
   '  if (!b) return (key === "broken" || key === "fixed") ? false : 0;',
   '  switch (key) {',
   '    case "percent": return b.maxHealth ? b.health / b.maxHealth * 100 : 100;',
@@ -114,6 +130,8 @@ function registerMlcJsGenerators() {
       return 'mlcSet(' + JSON.stringify(sel) + ', ' + JSON.stringify(cls) + ', true);\n';
     });
   });
+
+  put('mlc_wait_frame', function () { return 'await mlcLoopYield();\n'; });
 
   put('mlc_wait', function (block) {
     const sec = Number(block.getFieldValue('SEC')) || 0;
@@ -280,7 +298,7 @@ function _mlcWrapTrigger(spec, top, body) {
       + _mlcIndent(body, '    ')
       + '  }\n'
       + '  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run);\n'
-      + '  else run();\n'
+      + '  else run().catch(mlcFail);\n'
       + '})();\n';
   }
 
@@ -296,7 +314,7 @@ function _mlcWrapTrigger(spec, top, body) {
       + _mlcIndent(body, '    ')
       + '  }\n'
       + '  window.addEventListener("scroll", run, { passive: true });\n'
-      + '  run();\n'
+      + '  run().catch(mlcFail);\n'
       + '})();\n';
   }
 
@@ -364,7 +382,7 @@ function _mlcWrapTrigger(spec, top, body) {
       + _mlcIndent(body, '    ')
       + '  }\n'
       + '  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run);\n'
-      + '  else run();\n'
+      + '  else run().catch(mlcFail);\n'
       + '})();\n';
   }
   const sel = interactionTargetSelector(triggerEl);
@@ -452,7 +470,7 @@ function generateBlocklyProgramJs(ws) {
 
   registerMlcJsGenerators();
   // 「くり返す」系ブロックは、1周ごとに見張りを呼ぶ（終わらない条件でもページが固まらないように）
-  gen.INFINITE_LOOP_TRAP = 'if (mlcLoopTick()) await mlcLoopYield();\n';
+  gen.INFINITE_LOOP_TRAP = 'if (mlcLoopStep(%1)) await mlcLoopYield();\n';
   gen.init(workspace);
   if (typeof mlcModBlocksBeginCodegen === 'function') mlcModBlocksBeginCodegen();
 
@@ -481,13 +499,24 @@ function generateBlocklyProgramJs(ws) {
   });
 
   // 変数宣言と関数定義を先頭に付けてから、仕上げ（async化・名前の復元）をする
-  const code = _mlcPolish(gen.finish(out), workspace).trim();
+  let code = _mlcPolish(gen.finish(out), workspace).trim();
   if (!code) return '';
+  // 「くり返す（条件）」は1フレームに1周にする（キーを押している間などに、命令が1フレームで何千回も走らないように）
+  const everyFrame = workspace.getAllBlocks(false).filter(b => b.type === 'controls_whileUntil').map(b => JSON.stringify(b.id) + ': true');
+  if (everyFrame.length) code = 'mlcLoopEvery = Object.assign(mlcLoopEvery, { ' + everyFrame.join(', ') + ' });\n' + code;
 
   // Capture this simulation so delayed blocks cannot affect a replay or another project.
   const runtime = MLC_JS_RUNTIME + (typeof mlcModBlocksRuntimeFor === 'function' ? mlcModBlocksRuntimeFor(workspace) : '');
   if (code.includes('wamCommand?.(') || code.includes('wamGet(')) {
-    return '(function(wamCommand, wamInfo){\n' + runtime + '\n' + code
+    // 命令は、物理演算が動いていない・対象が無いときに黙って消えず、警告を出す
+    const guard = 'var wamCommandRaw = wamCommand;\n'
+      + 'wamCommand = function (action, cls) {\n'
+      + '  var i = wamInfo && wamInfo();\n'
+      + '  if (!i) { mlcWarn("物理演算が動いていません。物理演算の命令は、キャンバスタブ（プレビュー）や書き出したページで動いている間だけ効きます"); return; }\n'
+      + '  if (cls && !i.bodies[cls]) { mlcWarn("物理演算の対象「" + cls + "」が見つかりません（図形が無い、または物理演算を設定していません）"); return; }\n'
+      + '  return wamCommandRaw.apply(null, arguments);\n'
+      + '};\n';
+    return '(function(wamCommand, wamInfo){\n' + runtime + '\n' + guard + code
       + '\n})(function () { var s = document.querySelector("#mlc-stage"); return s && s.wamPhysics ? s.wamPhysics.apply(s, arguments) : undefined; }, function () { var s = document.querySelector("#mlc-stage"); return s && s.wamPhysicsInfo ? s.wamPhysicsInfo() : null; });\n';
   }
   return (hasImperative ? runtime + '\n\n' : '') + code + '\n';

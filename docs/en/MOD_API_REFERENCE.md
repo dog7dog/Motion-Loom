@@ -514,7 +514,7 @@ s.transaction(() => {                           // one Undo step; if an exceptio
 | `update(targets, patch or (shape)=>patch)` | Bulk update |
 | `remove(targets)` / `move(targets, dx, dy)` | Delete (returns the count) / move (the app handles per-shape-type coordinates) |
 | `duplicate(targets, {dx, dy, layerId})` | Duplicate (offset 16px right and down by default). Shapes that shared a group become one new group |
-| `group(targets)` / `ungroup(targets or groupId)` / `getGroupMembers(groupId)` | Group two or more shapes (returns the `groupId`) / ungroup / list members |
+| `group(targets, name?)` / `ungroup(targets or groupId)` / `getGroupMembers(groupId)` | Group two or more shapes (returns the `groupId`) / ungroup / list members |
 | `getSelection()` / `select(targets)` | Get / change the selection |
 | `moveToLayer(targets, layerId)` | Move shapes to another layer (folders are not allowed) |
 | `updateLayer(layerId, patch)` | Only `name`, `color`, `visible`, `locked`, `opacity`, `blendMode`, `collapsed` can be changed |

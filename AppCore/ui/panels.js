@@ -13,8 +13,9 @@ function syncProps() {
 
   const _many = typeof selectedGroupMembers === 'function' ? selectedGroupMembers().length : 1;
   document.getElementById('wm-open').hidden = !selectedGroupMembers().every(s => ['rect','circle','triangle','polygon','line','text'].includes(s.type) || s.groupId);
+  document.getElementById('pp-title').title = selected.groupId && _many <= 1 ? 'クリックでグループ名を変更' : '';
   document.getElementById('pp-title').textContent = _many > 1 ? `${_many}個を選択中（変更は全部に反映）` : selected.groupId
-    ? `グループ / ${selected.name || selected.type}`
+    ? `${getGroupName(selected.groupId) || 'グループ'} / ${selected.name || selected.type}`
     : (selected.name || selected.type);
 
   // 角丸: rect のみ
