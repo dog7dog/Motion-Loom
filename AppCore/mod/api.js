@@ -132,7 +132,6 @@ window.AnimationApp = {
     if (!window.__mpZipModExecuting && !LoadedMods.some(m => m.id === mod.id)) {
       LoadedMods.push(mod);
     }
-    console.log('[MOD loaded]', mod.id, mod.name || '');
     setStatus(`MOD読み込み: ${mod.name || mod.id}`);
   },
 

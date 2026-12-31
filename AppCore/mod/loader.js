@@ -447,7 +447,6 @@ async function loadZipMods() {
     }
   }
 
-  if (records.length) console.log(`[ZIP MOD] ${records.length} 件を復元`);
 }
 
 // ── MOD の読み込み ───────────────────────────────────────────

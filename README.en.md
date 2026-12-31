@@ -482,6 +482,8 @@ node mod-loop-guard.mjs chromium        # loop protection for MOD blocks
 node mod-signing.mjs chromium           # checksum, signatures and update check
 node mod-sandbox.mjs chromium           # sandbox MODs (isolation, blocked network, hang stop)
 node mod-tabs.mjs chromium              # MOD: custom tabs (api.tabs)
+node mod-custom-shape.mjs chromium      # MOD: custom shape preview and HTML export
+node phys-shapes.mjs chromium           # Physics: triangles, polygons, lines, text, groups
 node mod-hardening.mjs chromium         # MOD: overwrite protection, async errors, slow calls, log rate, read-only copies
 node phys-lab.mjs chromium             # physics stability (tunneling, stacking, many bodies, leaks, etc.)
 node phys-perf.mjs <app location> out.json chromium   # physics performance measurement (chrome can also be given as the engine)
@@ -510,7 +512,7 @@ samples/    ... 42 bundled samples (.mlc / thumbnails / samples.js / data/)
 examples/   ... .mlc files and exported HTML for physics and material experiments (7 kinds)
 tests/      ... Playwright regression tests (run.mjs) and sample generation (build-samples.mjs)
 docs/       ... user manual, physics/material/destruction guides, MOD SDK, release readiness (RELEASE_READINESS.md), known issues
-mod-samples/... sample MOD (neon_mod)
+mod-samples/... sample MODs (neon_mod / sandbox_counter / tab_notes / custom_badge)
 index.html
 style.css
 README.md

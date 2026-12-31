@@ -1,6 +1,6 @@
 {
  "engine": "chromium",
- "date": "2026-12-31T03:44:02.451Z",
+ "date": "2026-12-31T04:42:42.548Z",
  "results": [
   {
    "kind": "実ファイル",
@@ -16,7 +16,7 @@
    "notes": [],
    "shapes": 0,
    "htmlKB": 1,
-   "ms": 1652,
+   "ms": 1694,
    "pass": true
   },
   {
@@ -33,7 +33,7 @@
    "notes": [],
    "shapes": 11,
    "htmlKB": 155,
-   "ms": 1691,
+   "ms": 1689,
    "pass": true
   },
   {
@@ -50,7 +50,7 @@
    "notes": [],
    "shapes": 7,
    "htmlKB": 144,
-   "ms": 1670,
+   "ms": 1681,
    "pass": true
   },
   {
@@ -67,7 +67,7 @@
    "notes": [],
    "shapes": 0,
    "htmlKB": 1,
-   "ms": 1647,
+   "ms": 1657,
    "pass": true
   },
   {
@@ -84,7 +84,7 @@
    "notes": [],
    "shapes": 2,
    "htmlKB": 1,
-   "ms": 1646,
+   "ms": 1651,
    "pass": true
   },
   {
@@ -101,7 +101,7 @@
    "notes": [],
    "shapes": 1,
    "htmlKB": 1,
-   "ms": 1663,
+   "ms": 1649,
    "pass": true
   },
   {
@@ -120,7 +120,7 @@
    ],
    "shapes": 2,
    "htmlKB": 1,
-   "ms": 1643,
+   "ms": 1646,
    "pass": true
   },
   {
@@ -137,7 +137,7 @@
    "notes": [],
    "shapes": 2,
    "htmlKB": 2,
-   "ms": 1651,
+   "ms": 1643,
    "pass": true
   },
   {
@@ -154,7 +154,7 @@
    "notes": [],
    "shapes": 2,
    "htmlKB": 3,
-   "ms": 3842,
+   "ms": 3839,
    "pass": true
   },
   {
@@ -174,7 +174,7 @@
    ],
    "shapes": 2,
    "htmlKB": 2,
-   "ms": 3802,
+   "ms": 3803,
    "pass": true
   },
   {
@@ -191,7 +191,7 @@
    "notes": [],
    "shapes": 2,
    "htmlKB": 1,
-   "ms": 1656,
+   "ms": 1650,
    "pass": true
   },
   {
@@ -208,7 +208,7 @@
    "notes": [],
    "shapes": 3000,
    "htmlKB": 979,
-   "ms": 2888,
+   "ms": 2875,
    "pass": true
   },
   {
@@ -225,7 +225,7 @@
    "notes": [],
    "shapes": 2,
    "htmlKB": 2,
-   "ms": 1654,
+   "ms": 1652,
    "pass": true
   },
   {
@@ -242,7 +242,7 @@
    "notes": [],
    "shapes": 10,
    "htmlKB": 10,
-   "ms": 1651,
+   "ms": 1640,
    "pass": true
   },
   {
@@ -259,7 +259,7 @@
    "notes": [],
    "shapes": 20,
    "htmlKB": 15,
-   "ms": 1666,
+   "ms": 1644,
    "pass": true
   },
   {
@@ -276,7 +276,7 @@
    "notes": [],
    "shapes": 7,
    "htmlKB": 8,
-   "ms": 1651,
+   "ms": 1649,
    "pass": true
   }
  ]

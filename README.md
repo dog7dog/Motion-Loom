@@ -483,6 +483,8 @@ node mod-loop-guard.mjs chromium        # MODブロックのループ保護
 node mod-signing.mjs chromium           # チェックサム・署名・更新の確認
 node mod-sandbox.mjs chromium           # サンドボックスMOD（隔離・通信の遮断・ハング停止）
 node mod-tabs.mjs chromium              # MOD: 独自のタブ（api.tabs）
+node mod-custom-shape.mjs chromium      # MOD: カスタム図形のプレビュー・HTML書き出し
+node phys-shapes.mjs chromium           # 物理演算: 三角形・多角形・直線・文字・グループ
 node mod-hardening.mjs chromium         # MOD: 上書き禁止・非同期エラー・遅い処理・ログ流量・読み取り専用の複製
 node phys-lab.mjs chromium             # 物理の安定性（すり抜け・積み重ね・多数・リークなど）
 node phys-perf.mjs <アプリの場所> out.json chromium   # 物理の性能測定（engine に chrome も指定可）
@@ -511,7 +513,7 @@ samples/    ... 同梱サンプル42種（.mlc / サムネイル / samples.js / 
 examples/   ... 物理演算・素材の実験用 .mlc と書き出し済み HTML（7種）
 tests/      ... Playwright 回帰テスト（run.mjs）とサンプル生成（build-samples.mjs）
 docs/       ... 操作マニュアル・物理/素材/破壊のガイド・MOD SDK・リリース判定（RELEASE_READINESS.md）・既知の問題
-mod-samples/... サンプルMOD（neon_mod）
+mod-samples/... サンプルMOD（neon_mod / sandbox_counter / tab_notes / custom_badge）
 index.html
 style.css
 README.md

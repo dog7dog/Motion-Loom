@@ -3,7 +3,7 @@
 [日本語](../PHYSICS_GUIDE.md) | English
 
 ## Basics
-- The targets are **rectangles and circles**. Setting a shape to "Movable (動く)" or "Fixed (固定)" in the Material & Physics (素材と物理演算) screen makes it part of the physics simulation.
+- The targets are **rectangles, circles, triangles, polygons, lines, text and groups** (a group moves as one body). Setting a shape to "Movable (動く)" or "Fixed (固定)" in the Material & Physics (素材と物理演算) screen makes it part of the physics simulation.
 - Projects that do not use physics do not include the physics program. Projects that do include Matter.js (MIT) and its license notice in the exported HTML. It can be opened via `file://`.
 - Time advances in fixed steps (1/120 s), so motion speed does not change even under heavy load. Fast bodies are automatically sub-stepped, making it harder for them to tunnel through thin walls.
 

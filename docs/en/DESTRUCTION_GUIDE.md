@@ -30,4 +30,4 @@ Glass = radial cracks and sharp fragments, wood = cracks along the grain, stone 
 ## What is not possible (known limitations)
 - Effects such as opening holes inside, or splitting completely apart from the middle, are not supported. Only partial destruction (chipping) of the outer edge is available.
 - Up to 160 fragments can exist at once. Beyond that, the oldest ones disappear first.
-- Physics applies only to rectangles and circles (grouped shapes and sticky notes are excluded).
+- Physics applies to rectangles, circles, triangles, polygons, lines, text and groups (sticky notes, pen, brush and single images are excluded). Triangles and the like break in their real shape; a group breaks as the convex hull of its members.
