@@ -305,7 +305,11 @@ async function aiApplyCode(code, opts) {
     const go = await mlcConfirm({ title: 'このAIコードは適用しない方がよさそうです',
       message: '事前チェックで問題が見つかりました:\n\n' + probe.message + (warns.length ? '\n\n注意: ' + warns.join(' / ') : '') + '\n\n適用しても、問題が続く場合は自動で停止されます。それでも適用しますか？',
       okLabel: '適用する', cancelLabel: 'やめる', danger: true });
-    if (!go) { setStatus('AIコードの適用を中止しました'); return; }
+    if (!go) {
+      setStatus('AIコードの適用を中止しました');
+      if (typeof aiLogFixOffer === 'function') aiLogFixOffer('AIコードの事前チェックで問題が見つかりました', [probe.message]);
+      return;
+    }
   } else if (warns.length) {
     const go = await mlcConfirm({ title: '注意が必要な記述があります', message: warns.join('\n') + '\n\n事前チェックは通りましたが、適用しますか？', okLabel: '適用する', cancelLabel: 'やめる' });
     if (!go) return;
@@ -325,12 +329,17 @@ async function aiApplyCode(code, opts) {
       setStatus('AIコード実行');
     } catch (e) {
       toast('ti-alert-triangle', '実行エラー: ' + e.message);
+      if (typeof aiLogFixOffer === 'function') aiLogFixOffer('AIコードの実行でエラーが出ました', ['実行エラー: ' + e.message]);
     }
     return;
   }
 
   try { aiCompile(code); }
-  catch (e) { toast('ti-alert-triangle', '構文エラー: ' + e.message); return; }
+  catch (e) {
+    toast('ti-alert-triangle', '構文エラー: ' + e.message);
+    if (typeof aiLogFixOffer === 'function') aiLogFixOffer('AIコードに構文エラーがあります', ['JavaScriptの構文エラー: ' + e.message]);
+    return;
+  }
 
   saveState();
   const shape = {
@@ -382,15 +391,15 @@ function aiSendToEditor(code, suggestedName) {
 }
 
 // ── AI生成コードをMODとしてインストール ───────────────────────
+//   隔離できるコード（画面・通信に触れず、隔離で使えるAPIだけ）は、サンドボックスで・使う権限だけで入れる。
+//   隔離できないコードは、理由を見せたうえで、AIに隔離できる形へ書き直してもらうか、従来どおり（全権限）で入れるかを選ぶ。
 async function aiInstallAsMod(code) {
-  if (!await aiConfirmDanger(code)) return;
-
   // registerMod の id を推測
   let guessId = '';
   const m = code.match(/registerMod\s*\(\s*\{[\s\S]*?id\s*:\s*["']([a-zA-Z0-9_]+)["']/);
   if (m) guessId = m[1].toLowerCase();
 
-  let modId = await mlcPrompt({ title: 'MODとして保存', message: 'MODのID（英小文字・数字・_のみ）', value: guessId || 'ai_mod', okLabel: 'インストール' });
+  let modId = await mlcPrompt({ title: 'MODとして保存', message: 'MODのID（英小文字・数字・_のみ）', value: guessId || 'ai_mod', okLabel: '次へ' });
   if (!modId) return;
   modId = modId.trim().toLowerCase();
   if (!/^[a-z0-9_]{1,40}$/.test(modId)) {
@@ -407,31 +416,68 @@ async function aiInstallAsMod(code) {
       mainJs;
   }
 
-  try {
-    const res = await AIClient.installMod({
-      mod_id: modId, name: modId, description: 'AIが生成したMOD',
-      main_js: mainJs, overwrite: false
+  const an = aiAnalyzeMod(mainJs);
+  const e = mlcEscapeHtml;
+  const labels = (window.mlcModGuard && mlcModGuard.PERM_LABELS) || {};
+  let mode;
+  if (an.sandboxable) {
+    const permHtml = an.perms.length ? an.perms.map(p => '・' + e(labels[p] || p)).join('<br>') : '・（特別な権限は要りません）';
+    const warnHtml = an.awaitWarnings.length
+      ? '<div style="margin-top:8px;color:#e8b04a">⚠ 隔離したMODでは、APIの戻り値は Promise です。await が足りない可能性があります:<br>' + an.awaitWarnings.map(w => '・' + e(w)).join('<br>') + '</div>' : '';
+    const buttons = [{ label: 'やめる', value: null, cancel: true }];
+    if (an.awaitWarnings.length) buttons.push({ label: 'AIに直してもらう', value: 'fix' });
+    buttons.push({ label: '隔離して入れる', value: 'sandbox', kind: 'primary' });
+    mode = await mlcDialog({
+      title: 'MOD「' + modId + '」を隔離して入れます',
+      html: '<div>このMODは、本体の画面・通信・変数から切り離された場所で動きます。使えるのは、次の権限だけです。</div>'
+        + '<div class="mod-meta" style="margin-top:8px">' + permHtml + '</div>' + warnHtml
+        + '<div class="mod-meta" style="margin-top:8px">権限はあとから MOD一覧の「権限」で外せます。</div>',
+      buttons
     });
-    toast('ti-check', `MOD「${res.name}」をインストールしました`);
-    // 再読み込みして即反映
-    if (typeof loadMods === 'function') { await loadMods(); }
-    setStatus('AI MODインストール完了: ' + res.id);
-  } catch (e) {
-    if (e.exists) {
-      if (await mlcConfirm({ title: 'MODの上書き', message: `MOD「${modId}」は既に存在します。上書きしますか？`, okLabel: '上書き', danger: true })) {
-        try {
-          const res = await AIClient.installMod({
-            mod_id: modId, name: modId, description: 'AIが生成したMOD',
-            main_js: mainJs, overwrite: true
-          });
-          toast('ti-check', `MOD「${res.name}」を上書きしました`);
-          if (typeof loadMods === 'function') { await loadMods(); }
-        } catch (e2) { toast('ti-alert-triangle', e2.message); }
-      }
-    } else {
-      toast('ti-alert-triangle', e.message);
+    if (mode === 'fix') {
+      aiAskFix(an.awaitWarnings.map(w => 'await が足りない可能性: ' + w), 'MODを隔離して入れようとしました。');
+      return;
     }
+  } else {
+    mode = await mlcDialog({
+      title: 'このコードは隔離して入れられません',
+      html: '<div>次の理由で、隔離（サンドボックス）では動かせません:</div>'
+        + '<div class="mod-meta" style="margin-top:8px">' + an.reasons.map(r => '・' + e(r)).join('<br>') + '</div>'
+        + '<div style="margin-top:8px">「AIに隔離できる形へ書き直してもらう」と、画面への追加などが要らない場合は、安全な形に直してくれます。'
+        + '「隔離せず入れる」は、本体の全機能を使える従来のMODとして入れます（内容を確認したコードだけにしてください）。</div>',
+      buttons: [
+        { label: 'やめる', value: null, cancel: true },
+        { label: '隔離せず入れる', value: 'legacy', kind: 'danger' },
+        { label: 'AIに隔離できる形へ書き直してもらう', value: 'fix', kind: 'primary' }
+      ]
+    });
+    if (mode === 'fix') {
+      aiAskFix(an.reasons.map(r => '隔離MODにできない理由: ' + r),
+        'このMODを、隔離MOD（サンドボックス）として動く形に書き直してください。画面への追加やブロックの登録など、隔離では実現できない機能が必要な場合は、書き直せない理由を答えてください。');
+      return;
+    }
+    if (mode === 'legacy' && !await aiConfirmDanger(code)) return;
   }
+  if (!mode) return;
+
+  const base = { mod_id: modId, name: modId, description: 'AIが生成したMOD', main_js: mainJs };
+  if (mode === 'sandbox') { base.isolation = 'sandbox'; base.permissions = an.perms; }
+
+  let res;
+  try {
+    res = await AIClient.installMod({ ...base, overwrite: false });
+  } catch (err) {
+    if (!err.exists) { toast('ti-alert-triangle', err.message); return; }
+    if (!await mlcConfirm({ title: 'MODの上書き', message: `MOD「${modId}」は既に存在します。上書きしますか？`, okLabel: '上書き', danger: true })) return;
+    try { res = await AIClient.installMod({ ...base, overwrite: true }); }
+    catch (e2) { toast('ti-alert-triangle', e2.message); return; }
+  }
+  toast('ti-check', `MOD「${res.name}」を${mode === 'sandbox' ? '隔離して' : ''}インストールしました`);
+  setStatus('AI MODインストール完了: ' + res.id + (mode === 'sandbox' ? '（隔離）' : ''));
+
+  // 入れた直後のエラーを集めて、AIに直してもらえるようにする
+  const problems = await aiWatchMod(res.id);
+  if (problems.length && typeof aiLogFixOffer === 'function') aiLogFixOffer('MOD「' + res.id + '」の実行中にエラーが出ました', problems);
 }
 
 window.aiPreviewCode = aiPreviewCode;

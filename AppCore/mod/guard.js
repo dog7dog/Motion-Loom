@@ -384,5 +384,14 @@
   real.getModInfo = id => { const m = MODS[id]; return m ? { id, strict: m.strict, permissions: [...m.perms], declaredPermissions: [...m.declared], restricted: restricted(m), suspended: m.suspended, reason: m.reason, errorCount: m.errors.length, logCount: m.logs.length } : null; };
   real.getModLogs = id => (MODS[id] ? MODS[id].logs.map(x => ({ ...x })) : []);
   real.listMods = () => Object.keys(MODS);
-  window.mlcModGuard = { API_VERSION, PERM_LABELS, satisfies, checkManifest, sortByDependencies, dependentsOf, register, runAsMod, scopedApi, info: id => MODS[id] || null, normalizeDeps, suspend, report, setGrants, permInfo, addCleanup: (id, fn) => pushCleanup(id, fn, []), compareVersions: (a, b) => { const x = parseV(a), y = parseV(b); return x && y ? Math.sign(cmp([x[0], x[1] || 0, x[2] || 0], [y[0], y[1] || 0, y[2] || 0])) : null; } };
+  // 「このAPIを呼ぶのに必要な権限」を返す（AIが作ったMODに、必要最小限の権限を割り当てるために使う）。path は 'addShape' や 'physics.on'
+  function permsForPath(path) {
+    const [a, b] = String(path).split('.');
+    if (!b) return TOP_PERM[a] ? [TOP_PERM[a]] : [];
+    if (!NESTED_PERM[a]) return [];
+    if (a === 'physics' && b === 'on') return ['physics', 'events'];
+    const p = NESTED_PERM[a](b);
+    return p ? [p] : [];
+  }
+  window.mlcModGuard = { API_VERSION, PERM_LABELS, permsForPath, satisfies, checkManifest, sortByDependencies, dependentsOf, register, runAsMod, scopedApi, info: id => MODS[id] || null, normalizeDeps, suspend, report, setGrants, permInfo, addCleanup: (id, fn) => pushCleanup(id, fn, []), compareVersions: (a, b) => { const x = parseV(a), y = parseV(b); return x && y ? Math.sign(cmp([x[0], x[1] || 0, x[2] || 0], [y[0], y[1] || 0, y[2] || 0])) : null; } };
 })();

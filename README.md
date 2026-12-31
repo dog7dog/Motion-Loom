@@ -486,6 +486,7 @@ node mod-sandbox.mjs chromium           # サンドボックスMOD（隔離・�
 node mod-tabs.mjs chromium              # MOD: 独自のタブ（api.tabs）
 node mod-custom-shape.mjs chromium      # MOD: カスタム図形のプレビュー・HTML書き出し
 node ai-scene.mjs chromium             # AI: 作品の仕様（図形・物理・ブロック）の検証と適用
+node ai-fix-mod.mjs chromium            # AI: 回答エラーの自動修正、MODの隔離・最小権限インストール
 node phys-shapes.mjs chromium           # 物理演算: 三角形・多角形・直線・文字・グループ
 node group-name.mjs chromium           # グループ名の指定・変更
 node mod-hardening.mjs chromium         # MOD: 上書き禁止・非同期エラー・遅い処理・ログ流量・読み取り専用の複製

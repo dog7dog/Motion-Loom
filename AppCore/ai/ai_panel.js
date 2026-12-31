@@ -64,6 +64,11 @@ function aiBuildPanel() {
         <input type="range" id="ai-temp" min="0" max="1.5" step="0.1" value="${aiTemperature}" style="flex:1">
         <span id="ai-temp-val" class="ai-key-masked">${aiTemperature.toFixed(1)}</span>
       </div>
+      <div class="ai-set-row">
+        <label style="display:flex;gap:6px;align-items:center;cursor:pointer" title="回答にエラー（存在しないブロック・JSの構文エラーなど）があると、AIに自動で最大2回まで直してもらいます。そのぶんAPIの利用料がかかります">
+          <input type="checkbox" id="ai-autofix" ${aiAutoFixEnabled() ? 'checked' : ''}> 回答にエラーがあれば自動で直してもらう
+        </label>
+      </div>
       <div class="ai-set-row" style="justify-content:flex-end;gap:6px">
         <button class="ai-btn" id="ai-key-test"><i class="ti ti-plug"></i> 接続テスト</button>
         <button class="ai-btn danger" id="ai-key-delete"><i class="ti ti-trash"></i> 削除</button>
@@ -134,6 +139,7 @@ function aiWireEvents() {
     $('ai-temp-val').textContent = aiTemperature.toFixed(1);
     localStorage.setItem('mpAiTemp', String(aiTemperature));
   };
+  $('ai-autofix').onchange = e => aiSetAutoFix(e.target.checked);
   $('ai-key-save').onclick = aiSaveKey;
   $('ai-key-delete').onclick = aiDeleteKey;
   $('ai-key-test').onclick = aiTestConnection;
@@ -509,11 +515,15 @@ function aiBuildCodeBlock(block) {
 
   const danger = aiCheckDangerWords(block.code);
   const isMod = /registerMod\s*\(|registerBrush\s*\(|registerTool\s*\(|registerShapeType\s*\(/.test(block.code);
+  const isJs = /^(javascript|js)$/.test(block.lang);
+  const synErr = isJs ? aiSyntaxError(block.code) : null;
+  let modInfo = null;
+  if (isMod && !synErr) { try { modInfo = aiAnalyzeMod(block.code); } catch (e) { modInfo = null; } }
 
   const head = document.createElement('div');
   head.className = 'ai-code-head';
   head.innerHTML =
-    `<span class="ai-code-lang">${block.lang}${isMod ? ' · MOD' : ''}</span>` +
+    `<span class="ai-code-lang">${block.lang}${isMod ? ' · MOD' + (modInfo ? (modInfo.sandboxable ? '（隔離して入れられます）' : '（隔離できません）') : '') : ''}${synErr ? ' · 構文エラー' : ''}</span>` +
     (danger.length
       ? `<span class="ai-code-danger" title="${danger.join(', ')}"><i class="ti ti-alert-triangle"></i> 注意ワード</span>`
       : '');
@@ -534,6 +544,14 @@ function aiBuildCodeBlock(block) {
     return b;
   };
 
+  if (synErr) {
+    const note = document.createElement('div');
+    note.className = 'ai-msg-text';
+    note.style.cssText = 'padding:6px 8px;font-size:12px;line-height:1.5';
+    note.textContent = '✖ 構文エラー: ' + synErr;
+    wrap.insertBefore(note, pre);
+    btns.appendChild(mk('ti-wand', 'エラーを伝えて直してもらう', 'accent', () => aiAskFix(['JavaScriptの構文エラー: ' + synErr])));
+  }
   btns.appendChild(mk('ti-eye', 'プレビュー', '', () => aiPreviewCode(block.code)));
   btns.appendChild(mk('ti-check', '適用', 'accent', () => aiApplyCode(block.code)));
   if (isMod) btns.appendChild(mk('ti-puzzle', 'MOD化', '', () => aiInstallAsMod(block.code)));
@@ -600,17 +618,19 @@ async function aiRegenerate() {
   await aiRunRequest(p);
 }
 
-async function aiRunRequest(p) {
+async function aiRunRequest(p, depth) {
+  depth = depth || 0;
   aiBusy = true;
   const sendBtn = document.getElementById('ai-send-btn');
   sendBtn.disabled = true;
   const log = document.getElementById('ai-log');
   const thinking = document.createElement('div');
   thinking.className = 'ai-msg system ai-thinking';
-  thinking.innerHTML = `<i class="ti ti-loader-2 ai-spin"></i> ${p.label} が生成中...`;
+  thinking.innerHTML = `<i class="ti ti-loader-2 ai-spin"></i> ${p.label} が${depth ? '直して' : ''}生成中...`;
   log.appendChild(thinking);
   log.scrollTop = log.scrollHeight;
 
+  let fixText = null;
   try {
     const res = await AIClient.chat(aiCurrentProvider, aiHistory.slice(-12), {
       model: aiActiveModel(),
@@ -621,6 +641,8 @@ async function aiRunRequest(p) {
     if (res.conversation_id) aiConversationId = res.conversation_id;
     aiHistory.push({ role: 'assistant', content: res.content });
     aiLogAssistant(res.content, `${p.label} / ${res.model} · ${res.duration_ms}ms`, true);
+    // 回答の問題（作品の仕様のエラー・JSの構文エラー）を調べ、あれば自動でAIに直してもらう
+    try { fixText = aiAutoFixNext(res.content, depth); } catch (e) { console.warn('[AI] 自動チェックに失敗', e); }
   } catch (e) {
     thinking.remove();
     aiLogSystem('⚠ エラー: ' + e.message);
@@ -628,6 +650,10 @@ async function aiRunRequest(p) {
   } finally {
     aiBusy = false;
     sendBtn.disabled = false;
+  }
+  if (fixText) {
+    aiHistory.push({ role: 'user', content: fixText });
+    await aiRunRequest(p, depth + 1);
   }
 }
 

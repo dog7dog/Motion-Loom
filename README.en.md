@@ -485,6 +485,7 @@ node mod-sandbox.mjs chromium           # sandbox MODs (isolation, blocked netwo
 node mod-tabs.mjs chromium              # MOD: custom tabs (api.tabs)
 node mod-custom-shape.mjs chromium      # MOD: custom shape preview and HTML export
 node ai-scene.mjs chromium             # AI: validating and applying scene specs (shapes, physics, blocks)
+node ai-fix-mod.mjs chromium            # AI: auto-fixing answer errors, isolated least-privilege MOD install
 node phys-shapes.mjs chromium           # Physics: triangles, polygons, lines, text, groups
 node group-name.mjs chromium           # Naming and renaming groups
 node mod-hardening.mjs chromium         # MOD: overwrite protection, async errors, slow calls, log rate, read-only copies

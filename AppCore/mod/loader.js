@@ -340,7 +340,7 @@ function installZipMod(file) {
 
 // ZIPを介さずに、その場で組み立てたMODを入れる（AI生成MOD用）。
 // 保存先も実行経路もZIP MODと同じにして、扱いを1本化する。
-async function installGeneratedMod({ id, name, description, author, mainJs, styleCss }) {
+async function installGeneratedMod({ id, name, description, author, mainJs, styleCss, isolation, permissions }) {
   const manifest = {
     id,
     name: name || id,
@@ -350,6 +350,14 @@ async function installGeneratedMod({ id, name, description, author, mainJs, styl
     enabled: true,
     scripts: ['main.js']
   };
+  if (isolation) {
+    // 隔離（サンドボックス）で入れる。使う操作は permissions で宣言したものだけ（権限の検査は本体側で行う）
+    manifest.isolation = isolation;
+    manifest.permissions = Array.isArray(permissions) ? permissions.slice() : [];
+    const chk = window.mlcModGuard ? mlcModGuard.checkManifest(manifest, LoadedZipMods.filter(m => m.enabled !== false)) : { ok: true };
+    if (!chk.ok) throw new Error(chk.reason);
+    styleCss = '';   // 隔離のMODは画面の見た目を変えられない
+  } else if (Array.isArray(permissions)) manifest.permissions = permissions.slice();
   const files = { 'main.js': mainJs };
   if (styleCss && styleCss.trim()) {
     manifest.styles = ['style.css'];

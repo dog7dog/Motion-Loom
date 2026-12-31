@@ -211,5 +211,11 @@
     SANDBOXES.delete(modId);
   }
 
-  window.mlcModSandbox = { start, stop, isRunning: id => SANDBOXES.has(id), ids: () => [...SANDBOXES.keys()], LIMITS };
+  // サンドボックスのMODから呼べるAPIか（path は 'addShape' や 'physics.on'）
+  function supports(path) {
+    const [a, b] = String(path).split('.');
+    return b ? NS_OK.has(a) : TOP_OK.has(a);
+  }
+
+  window.mlcModSandbox = { start, stop, supports, isRunning: id => SANDBOXES.has(id), ids: () => [...SANDBOXES.keys()], LIMITS };
 })();

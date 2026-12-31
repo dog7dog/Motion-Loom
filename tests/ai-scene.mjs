@@ -162,6 +162,7 @@ await test('チャット: JSONの回答に「作品に追加」ボタンが出�
 });
 await test('チャット: エラーのある仕様は適用ボタンが無効で、直してもらうボタンがある', async () => {
   const bad = clone(GOOD); bad.blocks[0].next[0].type = 'mlc_nope';
+  await page.evaluate(() => localStorage.setItem('wamAiAutoFix', '0'));   // 自動修正は ai-fix-mod.mjs で確認する
   await page.unroute('https://api.openai.com/**');
   await page.route('https://api.openai.com/**', route => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ choices: [{ message: { content: '```json\n' + JSON.stringify(bad) + '\n```' } }] }) }));
   await page.fill('#ai-input', 'もう一度');

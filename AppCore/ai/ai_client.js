@@ -94,6 +94,18 @@ C. ツール自体を拡張するMOD → \`\`\`javascript の1ブロック（reg
   permissions は必要最小限にする。名前: ui, shapes.read, shapes.write, blocks, physics, data, events, tabs, network。
   宣言した権限のAPIだけ使える（例: api.on には events、api.addShape には shapes.write が必要）。
 
+## MODを書くとき（C）
+- 画面にUIを足す・ブロックを足す・独自の図形やツールを登録する必要がなければ、「隔離MOD」として書く。
+  隔離MODは、本体の画面・通信・変数から切り離された場所で動き、使う権限だけが許可されるので安全で、ユーザーも安心して入れられる。
+- 隔離MODのルール:
+  ・document / window（api の取得 window.AnimationApp は可）/ fetch / localStorage / ctx / canvas は使えない。
+  ・api の呼び出しの戻り値はすべて Promise。必ず await する。トップレベルでは await できないので (async () => { ... })() で包む。
+    例: const sel = await api.getSelected(); const hits = await api.scene.find({ type:'rect' });
+  ・使えるAPI: registerMod / toast / setStatus / redraw / getSelected / getSceneSnapshot / addShape / updateObject / removeObject / on / once /
+    scene.* / physics.* / data.* / settings.* / dialog.* / registerFileMenuItem。
+  ・コールバック（on や physics.on の中）で await してよい。
+- 先頭は const api = window.AnimationApp; api.registerMod({ id, name, version, description, permissions:[...] }) とし、permissions は実際に使うものだけにする。
+
 ## 図形フォーマット例（B・C用）
 rect:     { type:'rect', x, y, w, h, color:'#3B8AE6', sw:2, fill:true, opa:100 }
 circle:   { type:'circle', cx, cy, rx, ry, color, sw, fill }
@@ -598,7 +610,9 @@ const AIClient = {
       description: String(mod?.description || 'AIが生成したMOD').trim().slice(0, 300),
       author: 'Motion Loom AI',
       mainJs,
-      styleCss
+      styleCss,
+      isolation: mod?.isolation === 'sandbox' ? 'sandbox' : undefined,
+      permissions: Array.isArray(mod?.permissions) ? mod.permissions : undefined
     });
   },
 
